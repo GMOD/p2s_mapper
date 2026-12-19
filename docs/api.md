@@ -2004,7 +2004,7 @@ import {
 // in one call
 const query = foldseekQuery('MV-LSPADKTNVKAAWGKVGAHAGEYGAEALER')
 const hits = await searchFoldseek(query.sequence, {
-  databases: ['pdb100', 'afdb-swissprot'],
+  databases: ['pdb100', 'afdb_swissprot'],
   onStatus: status => console.log(status),
 })
 for (const hit of hits.slice(0, 3)) {
@@ -2142,11 +2142,11 @@ const FOLDSEEK_MAX_RESIDUES: 1200
 const FOLDSEEK_DATABASES: readonly [
   { readonly id: 'pdb100'; readonly label: 'PDB (100% redundancy)' },
   {
-    readonly id: 'afdb-swissprot'
+    readonly id: 'afdb_swissprot'
     readonly label: 'AlphaFold DB (Swiss-Prot)'
   },
   { readonly id: 'afdb50'; readonly label: 'AlphaFold DB (50% redundancy)' },
-  { readonly id: 'afdb-proteome'; readonly label: 'AlphaFold DB (Proteomes)' },
+  { readonly id: 'afdb_proteome'; readonly label: 'AlphaFold DB (Proteomes)' },
   { readonly id: 'cath50'; readonly label: 'CATH (50% redundancy)' },
   { readonly id: 'mgnify_esm30'; readonly label: 'MGnify ESM30' },
   { readonly id: 'bfmd'; readonly label: 'BFMD' },

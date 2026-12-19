@@ -17,7 +17,7 @@ import {
 import type { FoldseekHit } from '../src/index.ts'
 
 const hit = (over: Partial<FoldseekHit> = {}): FoldseekHit => ({
-  db: 'afdb-swissprot',
+  db: 'afdb_swissprot',
   target: 'AF-P69907-F1-model_v6 Hemoglobin subunit alpha',
   seqId: 100,
   eval: 1e-18,

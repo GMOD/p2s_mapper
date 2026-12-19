@@ -22,9 +22,9 @@ export const FOLDSEEK_MAX_RESIDUES = 1200
 
 export const FOLDSEEK_DATABASES = [
   { id: 'pdb100', label: 'PDB (100% redundancy)' },
-  { id: 'afdb-swissprot', label: 'AlphaFold DB (Swiss-Prot)' },
+  { id: 'afdb_swissprot', label: 'AlphaFold DB (Swiss-Prot)' },
   { id: 'afdb50', label: 'AlphaFold DB (50% redundancy)' },
-  { id: 'afdb-proteome', label: 'AlphaFold DB (Proteomes)' },
+  { id: 'afdb_proteome', label: 'AlphaFold DB (Proteomes)' },
   { id: 'cath50', label: 'CATH (50% redundancy)' },
   { id: 'mgnify_esm30', label: 'MGnify ESM30' },
   { id: 'bfmd', label: 'BFMD' },
@@ -35,7 +35,7 @@ export type FoldseekDatabaseId = (typeof FOLDSEEK_DATABASES)[number]['id']
 
 export const DEFAULT_FOLDSEEK_DATABASES: FoldseekDatabaseId[] = [
   'pdb100',
-  'afdb-swissprot',
+  'afdb_swissprot',
 ]
 
 /**
