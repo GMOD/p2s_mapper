@@ -1,3 +1,28 @@
+## [3.4.0](https://github.com/GMOD/p2s_mapper/compare/v3.3.0...v3.4.0) (2026-12-19)
+
+### Bug Fixes
+
+- Foldseek's Swiss-Prot and Proteome databases are named afdb_swissprot and afdb_proteome, as search.foldseek.com now names them; it refused afdb-swissprot with HTTP 400 "selected databases are not valid", so every search on the default databases failed ([9500424](https://github.com/GMOD/p2s_mapper/commit/95004245b5ff3e5822a8b2e6e5d6e967ab7f8101))
+
+### Chores
+
+- Drop persisted checkout credentials and the publish job's cache ([f6d5727](https://github.com/GMOD/p2s_mapper/commit/f6d572782b9d899a44aff9f9974e8f12157fd631))
+
+### Documentation
+
+- Draw the README hero as one figure per theme: a structure holds only part of the protein ([671c8b6](https://github.com/GMOD/p2s_mapper/commit/671c8b6bd80e2e873b69dca70adeb448969af435))
+- README intro no longer says every structure is partial, and the position note matches Pitfalls ([7ba3a16](https://github.com/GMOD/p2s_mapper/commit/7ba3a16b84280a7a9b49eb0964f5e15aac0f6b88))
+- Lengthen the lab-added tail in the overview figure and put its label at the end ([8f8a31a](https://github.com/GMOD/p2s_mapper/commit/8f8a31a625613604f89de60c761571fd6cc370db))
+- The overview figure is one light SVG that colors protein-coding sequence blue ([2149d20](https://github.com/GMOD/p2s_mapper/commit/2149d2085cb4fb0f476274b9c04b3fb39cc767a3))
+- Shorten the README, add a figure to the chain and find-structure examples ([215e90b](https://github.com/GMOD/p2s_mapper/commit/215e90bce54df750b05f68157523ddd9807ae570))
+- Simplify the chain-choice and find-structure figures ([b2fc951](https://github.com/GMOD/p2s_mapper/commit/b2fc95159ced094dcfefd43a989d343ce7bcde91))
+- Drop the find-structure figure ([e3780c8](https://github.com/GMOD/p2s_mapper/commit/e3780c870f57ac9ce305cd9a7fa3d7edc16907c0))
+
+### Other Changes
+
+- Bump deps ([02ef260](https://github.com/GMOD/p2s_mapper/commit/02ef260c7aaaa3f347c6187c1cbeff8e941c96d1))
+- Bump deps, drop unused dev deps and stale ignores ([6547554](https://github.com/GMOD/p2s_mapper/commit/654755423fecb1738d7f5a9fd244d9701bea0fdc))
+
 ## [3.3.0](https://github.com/GMOD/p2s_mapper/compare/v3.2.0...v3.3.0) (2026-11-05)
 
 ### Features
