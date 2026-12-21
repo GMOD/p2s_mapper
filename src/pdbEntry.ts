@@ -12,6 +12,7 @@ import {
   timeout,
 } from './fetchUtils.ts'
 import { finiteNumber, graphqlString, isRecord, strings } from './json.ts'
+import { parsePdbEntityId } from './structureUrls.ts'
 
 import type { FetchOptions } from './fetchUtils.ts'
 import type {
@@ -236,7 +237,11 @@ export function parsePdbEntry(data: unknown): PdbEntry | undefined {
 }
 
 function entityNumber(rcsbId: unknown) {
-  return typeof rcsbId === 'string' ? Number(rcsbId.split('_')[1]) : NaN
+  return (
+    (typeof rcsbId === 'string'
+      ? parsePdbEntityId(rcsbId)?.entity
+      : undefined) ?? NaN
+  )
 }
 
 /** One segment per chain carrying the entity, so a PDB-format file, whose

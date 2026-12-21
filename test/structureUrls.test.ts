@@ -4,9 +4,11 @@ import {
   getAlphaFoldStructureUrl,
   getPdbIdFromUrl,
   getPdbStructureUrl,
+  getConfidenceUrlFromTarget,
   getStructureUrlFromTarget,
   getUniprotIdFromAlphaFoldTarget,
   isPdbId,
+  parsePdbEntityId,
   rcsbEntryUrl,
   resolveStructureUrl,
   structureDisplayLabel,
@@ -25,6 +27,24 @@ test('a prefix on the way to a PDB ID is not one, so it never reaches a fetch', 
   expect(isPdbId('')).toBe(false)
 })
 
+// wwPDB issues only the extended form from 2027-07-21
+test('an extended PDB id is a PDB id', () => {
+  expect(isPdbId('pdb_00001tup')).toBe(true)
+  expect(isPdbId('PDB_00001TUP')).toBe(true)
+  expect(isPdbId('pdb_0001tup')).toBe(false)
+  expect(isPdbId('pdb_00001tup_1')).toBe(false)
+})
+
+test('an RCSB entity id splits on its last underscore', () => {
+  expect(parsePdbEntityId('1TUP_3')).toEqual({ pdbId: '1tup', entity: 3 })
+  expect(parsePdbEntityId('PDB_00001TUP_12')).toEqual({
+    pdbId: 'pdb_00001tup',
+    entity: 12,
+  })
+  expect(parsePdbEntityId('AF_AFP04637F1_1')).toBeUndefined()
+  expect(parsePdbEntityId('1TUP')).toBeUndefined()
+})
+
 test('the RCSB entry page is uppercase', () => {
   expect(rcsbEntryUrl('1tup')).toBe('https://www.rcsb.org/structure/1TUP')
 })
@@ -41,6 +61,20 @@ test('a Foldseek pdb100 hit opens its RCSB entry, not a CA trace', () => {
     getStructureUrlFromTarget('AF-P04637-F1-model_v6 Cellular tumor', 'afdb'),
   ).toBe('https://alphafold.ebi.ac.uk/files/AF-P04637-F1-model_v6.cif')
   expect(getStructureUrlFromTarget('MGYP000123_A', 'mgnify')).toBeUndefined()
+  expect(
+    getStructureUrlFromTarget('pdb_00001tup-assembly1.cif.gz_A', 'pdb100'),
+  ).toBe(getPdbStructureUrl('pdb_00001tup'))
+})
+
+// AlphaFold DB serves only its current version; an older database's hit
+// would otherwise open a 404
+test('an AlphaFold hit from an older release opens the current model', () => {
+  expect(getStructureUrlFromTarget('AF-P04637-F1-model_v4 p53', 'afdb50')).toBe(
+    'https://alphafold.ebi.ac.uk/files/AF-P04637-F1-model_v6.cif',
+  )
+  expect(getConfidenceUrlFromTarget('AF-P04637-F1-model_v4')).toBe(
+    'https://alphafold.ebi.ac.uk/files/AF-P04637-F1-confidence_v6.json',
+  )
 })
 
 test('an AlphaFold isoform model keeps its isoform in the accession', () => {
@@ -67,6 +101,9 @@ test('recognizes pdb archive urls', () => {
       'https://www.ebi.ac.uk/pdbe/entry-files/download/1tup_updated.cif',
     ),
   ).toBe('1tup')
+  expect(
+    getPdbIdFromUrl('https://files.rcsb.org/download/pdb_00001tup.cif'),
+  ).toBe('pdb_00001tup')
 })
 
 test('ignores non-pdb urls', () => {

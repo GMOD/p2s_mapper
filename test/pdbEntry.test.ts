@@ -434,3 +434,30 @@ describe('label chains', () => {
     expect((await fetchLabelChains('1HZH', { fetch })).get('L')).toBe('C')
   })
 })
+
+// wwPDB issues only extended ids from 2027-07-21; the entity number follows
+// the last underscore
+test('an extended entry id still numbers its entities', () => {
+  const entry = parsePdbEntry({
+    entry: {
+      polymer_entities: [2, 1].map(n => ({
+        rcsb_id: `PDB_00009ZZZ_${n}`,
+        entity_poly: {
+          type: 'polypeptide(L)',
+          pdbx_seq_one_letter_code_can: n === 1 ? 'MEEP' : 'GSHM',
+        },
+        rcsb_polymer_entity_align: [
+          {
+            reference_database_name: 'UniProt',
+            reference_database_accession: `P${n}`,
+            aligned_regions: [
+              { entity_beg_seq_id: 1, ref_beg_seq_id: 1, length: 4 },
+            ],
+          },
+        ],
+      })),
+    },
+  })
+  expect(entry?.proteinSequences).toEqual(['MEEP', 'GSHM'])
+  expect(entry?.mappings.map(m => m.segments[0]?.entityId)).toEqual(['1', '2'])
+})

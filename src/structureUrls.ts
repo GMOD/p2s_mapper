@@ -33,11 +33,38 @@ export function getPdbStructureUrl(pdbId: string) {
   return `https://files.rcsb.org/download/${pdbId}.cif`
 }
 
-// A PDB id is four characters, the first a digit: 1TUP, 6ZIO. Checked before
-// a typed one reaches a fetch, so three characters on the way to four are not
-// a 404 apiece.
+// A PDB id is four characters, the first a digit (1TUP, 6ZIO), or the
+// extended form `pdb_` and eight characters (pdb_00001tup), the only form
+// wwPDB issues from 2027-07-21. RCSB already answers an existing entry by
+// either, and names it by the short form while it has one.
+const PDB_ID = '(?:[1-9][a-z0-9]{3}|pdb_[a-z0-9]{8})'
+const PDB_ID_ONLY = new RegExp(`^${PDB_ID}$`, 'i')
+const PDB_ENTITY_ID = new RegExp(`^(${PDB_ID})_(\\d+)$`, 'i')
+const PDB_ARCHIVE_FILE = new RegExp(
+  `^(?:pdb)?(${PDB_ID})(?:_updated)?\\.(?:cif|bcif|pdb|ent)(?:\\.gz)?$`,
+  'i',
+)
+// Foldseek names a pdb100 hit by the assembly file and chain it searched
+const FOLDSEEK_PDB_TARGET = new RegExp(`^(${PDB_ID})(?:[-_.]|$)`, 'i')
+
+/** Whether a string is a PDB id, short or extended. Checked before a typed one
+ * reaches a fetch, so three characters on the way to four are not a 404
+ * apiece. */
 export function isPdbId(value: string) {
-  return /^[1-9][A-Za-z0-9]{3}$/.test(value)
+  return PDB_ID_ONLY.test(value)
+}
+
+/**
+ * The entry and entity number of an RCSB polymer entity id, `1TUP_3` or
+ * `PDB_00001TUP_3`, the entry lowercased. Undefined for anything else, such
+ * as RCSB's computed models (`AF_AFP04637F1_1`). Split on the last `_`, since
+ * an extended entry id holds one of its own.
+ */
+export function parsePdbEntityId(rcsbId: string) {
+  const match = PDB_ENTITY_ID.exec(rcsbId)
+  return match
+    ? { pdbId: match[1]!.toLowerCase(), entity: Number(match[2]) }
+    : undefined
 }
 
 export function rcsbEntryUrl(pdbId: string) {
@@ -86,7 +113,7 @@ const PDB_ARCHIVE_HOSTS = ['files.rcsb.org', 'www.ebi.ac.uk', 'ftp.ebi.ac.uk']
 /**
  * The PDB id of a structure URL from the PDB archive, lowercased, or undefined
  * for any other URL. Accepts the filename forms those hosts serve, e.g.
- * `1TUP.cif`, `pdb1tup.ent.gz`, `1tup_updated.cif`.
+ * `1TUP.cif`, `pdb1tup.ent.gz`, `1tup_updated.cif`, `pdb_00001tup.cif`.
  */
 export function getPdbIdFromUrl(url: string) {
   const { host, file } = (() => {
@@ -100,10 +127,7 @@ export function getPdbIdFromUrl(url: string) {
   if (host === undefined || !PDB_ARCHIVE_HOSTS.includes(host)) {
     return undefined
   }
-  const match =
-    /^(?:pdb)?([1-9][a-z0-9]{3})(?:_updated)?\.(?:cif|bcif|pdb|ent)(?:\.gz)?$/i.exec(
-      file ?? '',
-    )
+  const match = PDB_ARCHIVE_FILE.exec(file ?? '')
   return match?.[1]?.toLowerCase()
 }
 
@@ -120,24 +144,35 @@ export function getUniprotIdFromAlphaFoldTarget(target: string) {
   return match?.[1]
 }
 
+// AlphaFold DB's /files/ serves only its current model version: since v6 the
+// v1-v5 files of P04637 answer 404 (measured 2026-12-20). A Foldseek database
+// built from an older release names its hits by that release, so the file is
+// asked at the current version, which is what the fragment is published as.
+const ALPHAFOLD_MODEL_VERSION = /-model_v\d+/
+
 // Foldseek names a pdb100 hit by the assembly file and chain it searched,
-// `8f2h-assembly1.cif.gz_A`; the entry id is the first four characters.
+// `8f2h-assembly1.cif.gz_A`; the entry id is what precedes the assembly.
 export function getStructureUrlFromTarget(target: string, db: string) {
   const targetId = extractTargetId(target)
   if (targetId.startsWith('AF-')) {
-    return `https://alphafold.ebi.ac.uk/files/${targetId}.cif`
+    const current = targetId.replace(
+      ALPHAFOLD_MODEL_VERSION,
+      `-model_${ALPHAFOLD_VERSION}`,
+    )
+    return `https://alphafold.ebi.ac.uk/files/${current}.cif`
   }
   const pdbId =
-    db === 'pdb100'
-      ? /^([1-9][a-z0-9]{3})(?:[-_.]|$)/i.exec(targetId)?.[1]
-      : undefined
+    db === 'pdb100' ? FOLDSEEK_PDB_TARGET.exec(targetId)?.[1] : undefined
   return pdbId ? getPdbStructureUrl(pdbId) : undefined
 }
 
 export function getConfidenceUrlFromTarget(target: string) {
   const targetId = extractTargetId(target)
   if (targetId.startsWith('AF-')) {
-    const confidenceId = targetId.replace('-model_', '-confidence_')
+    const confidenceId = targetId.replace(
+      ALPHAFOLD_MODEL_VERSION,
+      `-confidence_${ALPHAFOLD_VERSION}`,
+    )
     return `https://alphafold.ebi.ac.uk/files/${confidenceId}.json`
   }
   return undefined

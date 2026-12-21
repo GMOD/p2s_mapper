@@ -2243,6 +2243,7 @@ a hit that has no downloadable structure.
 ```ts
 import {
   isPdbId,
+  parsePdbEntityId,
   rcsbEntryUrl,
   uniprotEntryUrl,
   uniprotFastaUrl,
@@ -2255,9 +2256,11 @@ uniprotEntryUrl('P04637') // 'https://www.uniprot.org/uniprotkb/P04637/entry'
 rcsbEntryUrl('1tup') // 'https://www.rcsb.org/structure/1TUP'
 isPdbId('1tup') // true
 isPdbId('1tu') // false, so a half-typed id never reaches a fetch
+isPdbId('pdb_00001tup') // true: the extended form, the only one issued from 2027-07-21
+parsePdbEntityId('PDB_00001TUP_3') // { pdbId: 'pdb_00001tup', entity: 3 }
 ```
 
-<!-- GENERATED: uniprotGffUrl uniprotFastaUrl uniprotEntryUrl rcsbEntryUrl isPdbId -->
+<!-- GENERATED: uniprotGffUrl uniprotFastaUrl uniprotEntryUrl rcsbEntryUrl isPdbId parsePdbEntityId -->
 
 ```ts
 function uniprotGffUrl(uniprotId: string): string
@@ -2269,6 +2272,10 @@ function uniprotEntryUrl(uniprotId: string): string
 function rcsbEntryUrl(pdbId: string): string
 
 function isPdbId(value: string): boolean
+
+function parsePdbEntityId(
+  rcsbId: string,
+): { pdbId: string; entity: number } | undefined
 ```
 
 <!-- /GENERATED -->

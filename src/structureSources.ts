@@ -7,7 +7,7 @@
 
 import { finiteNumber, graphqlString, isRecord, strings } from './json.ts'
 import { RCSB_DATA_GRAPHQL_URL, graphqlFetch } from './pdbEntry.ts'
-import { isPdbId } from './structureUrls.ts'
+import { parsePdbEntityId } from './structureUrls.ts'
 
 import type { FetchOptions } from './fetchUtils.ts'
 
@@ -81,7 +81,7 @@ export function parseEntityAlignments(data: unknown): EntityAlignment[] {
     if (!isRecord(target) || typeof target.target_id !== 'string') {
       return []
     }
-    const [pdbId] = target.target_id.split('_')
+    const pdbId = parsePdbEntityId(target.target_id)?.pdbId
     const coverage = isRecord(target.coverage)
       ? finiteNumber(target.coverage.query_coverage)
       : undefined
@@ -91,7 +91,6 @@ export function parseEntityAlignments(data: unknown): EntityAlignment[] {
     const begins = regions.map(r => finiteNumber(r.query_begin))
     const ends = regions.map(r => finiteNumber(r.query_end))
     return pdbId !== undefined &&
-      isPdbId(pdbId) &&
       coverage !== undefined &&
       begins.length > 0 &&
       begins.every(b => b !== undefined) &&
@@ -99,7 +98,7 @@ export function parseEntityAlignments(data: unknown): EntityAlignment[] {
       ? [
           {
             entityId: target.target_id,
-            pdbId: pdbId.toLowerCase(),
+            pdbId,
             start: Math.min(...begins),
             end: Math.max(...ends),
             coverage,

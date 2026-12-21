@@ -127,6 +127,21 @@ test('PDB entities only, each spanning all its aligned regions', () => {
   expect(found[3]).toMatchObject({ start: 1, end: 365 })
 })
 
+test('an entity of an extended entry id is a PDB entity', () => {
+  const found = parseEntityAlignments({
+    alignments: {
+      target_alignments: [
+        {
+          target_id: 'PDB_00009ZZZ_1',
+          coverage: { query_coverage: 0.5 },
+          aligned_regions: [{ query_begin: 1, query_end: 10 }],
+        },
+      ],
+    },
+  })
+  expect(found.map(a => a.pdbId)).toEqual(['pdb_00009zzz'])
+})
+
 test('details carry method, chains, and a resolution only where one exists', () => {
   const details = parseEntityDetails(DETAILS)
   expect(details.get('1TUP_3')).toEqual({
