@@ -381,10 +381,10 @@ export async function waitForFoldseekResults(
     )
     return caller ? AbortSignal.any([caller, left]) : left
   }
-  // the caller's abort passes through as itself; the budget's own timeout
-  // becomes the timed-out error
+  // the caller's abort passes through as itself, as does any other failure;
+  // only the budget's own timeout becomes the timed-out error
   const rethrow = (e: unknown): never => {
-    throw !caller?.aborted && (isTimeout(e) || expired()) ? timedOut(e) : e
+    throw !caller?.aborted && isTimeout(e) ? timedOut(e) : e
   }
   let failures = 0
   while (!expired()) {
