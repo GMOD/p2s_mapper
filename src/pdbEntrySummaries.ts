@@ -3,7 +3,7 @@
 // the small molecules bound to it. One CORS-enabled request for a gene's whole
 // list, where `fetchPdbEntry` per entry would be one each.
 
-import { isRecord, strings } from './json.ts'
+import { isRecord, records, strings, text, uniProtEntryOf } from './json.ts'
 import { RCSB_DATA_GRAPHQL_URL, graphqlFetch } from './pdbEntry.ts'
 import { withRetries } from './retry.ts'
 
@@ -55,14 +55,6 @@ export const PDB_ENTRY_SUMMARIES_QUERY = `query($ids: [String!]!) { entries(entr
 // a ribosome's entry carries some eighty polymers, so fewer per request than
 // the entity details take
 const SUMMARIES_BATCH = 300
-
-function text(value: unknown) {
-  return typeof value === 'string' && value !== '' ? value : undefined
-}
-
-function records(value: unknown) {
-  return Array.isArray(value) ? value.filter(isRecord) : []
-}
 
 function polymer(entity: Record<string, unknown>): PdbPolymerEntity[] {
   const entityId = text(entity.rcsb_id)
@@ -152,8 +144,6 @@ export async function fetchPdbEntrySummaries(
   return new Map(batches.flatMap(batch => [...parsePdbEntrySummaries(batch)]))
 }
 
-const ISOFORM_SUFFIX = /-\d+$/
-
 /**
  * The polymers of an entry that are not the protein: partner proteins,
  * peptides, antibodies and nucleic acids alike. An entity is the protein when
@@ -164,8 +154,8 @@ export function pdbEntryPartners(
   summary: PdbEntrySummary,
   uniprotId: string,
 ): PdbPolymerEntity[] {
-  const entry = uniprotId.replace(ISOFORM_SUFFIX, '')
+  const entry = uniProtEntryOf(uniprotId)
   return summary.polymers.filter(
-    p => !p.uniprotIds.some(id => id.replace(ISOFORM_SUFFIX, '') === entry),
+    p => !p.uniprotIds.some(id => uniProtEntryOf(id) === entry),
   )
 }

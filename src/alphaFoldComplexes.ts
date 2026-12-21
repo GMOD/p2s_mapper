@@ -1,5 +1,5 @@
 import { httpError, rawfetch } from './fetchUtils.ts'
-import { finiteNumber, isRecord, strings } from './json.ts'
+import { finiteNumber, isRecord, strings, text } from './json.ts'
 
 import type { FetchOptions } from './fetchUtils.ts'
 
@@ -55,10 +55,6 @@ export interface AlphaFoldComplexModel {
 }
 
 const ALPHAFOLD_API = 'https://alphafold.ebi.ac.uk/api'
-
-function text(value: unknown) {
-  return typeof value === 'string' && value !== '' ? value : undefined
-}
 
 function members(entry: Record<string, unknown>) {
   const accessions = strings(entry.uniprotAccession)

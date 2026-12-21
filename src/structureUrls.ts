@@ -5,15 +5,15 @@ const ALPHAFOLD_VERSION = 'v6'
 // UniProt endpoints. rest.* is the machine API, serving the features as GFF
 // and the sequence as FASTA; www.*/entry is the entry page for people.
 export function uniprotGffUrl(uniprotId: string) {
-  return `https://rest.uniprot.org/uniprotkb/${uniprotId}.gff`
+  return `https://rest.uniprot.org/uniprotkb/${encodeURIComponent(uniprotId)}.gff`
 }
 
 export function uniprotFastaUrl(uniprotId: string) {
-  return `https://rest.uniprot.org/uniprotkb/${uniprotId}.fasta`
+  return `https://rest.uniprot.org/uniprotkb/${encodeURIComponent(uniprotId)}.fasta`
 }
 
 export function uniprotEntryUrl(uniprotId: string) {
-  return `https://www.uniprot.org/uniprotkb/${uniprotId}/entry`
+  return `https://www.uniprot.org/uniprotkb/${encodeURIComponent(uniprotId)}/entry`
 }
 
 /**
@@ -26,11 +26,11 @@ export function getAlphaFoldStructureUrl(
   uniprotId: string,
   version = ALPHAFOLD_VERSION,
 ) {
-  return `https://alphafold.ebi.ac.uk/files/AF-${uniprotId}-F1-model_${version}.cif`
+  return `https://alphafold.ebi.ac.uk/files/AF-${encodeURIComponent(uniprotId)}-F1-model_${version}.cif`
 }
 
 export function getPdbStructureUrl(pdbId: string) {
-  return `https://files.rcsb.org/download/${pdbId}.cif`
+  return `https://files.rcsb.org/download/${encodeURIComponent(pdbId)}.cif`
 }
 
 // A PDB id is four characters, the first a digit (1TUP, 6ZIO), or the
@@ -68,7 +68,7 @@ export function parsePdbEntityId(rcsbId: string) {
 }
 
 export function rcsbEntryUrl(pdbId: string) {
-  return `https://www.rcsb.org/structure/${pdbId.toUpperCase()}`
+  return `https://www.rcsb.org/structure/${encodeURIComponent(pdbId.toUpperCase())}`
 }
 
 /**

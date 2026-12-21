@@ -11,8 +11,9 @@ whole pipeline, so the host calls each step.
 
 1. **Build the position table.**
    [g2p_mapper](https://github.com/GMOD/g2p_mapper) builds the genome ↔ protein
-   position table, and the host translates the gene. p2s_mapper uses g2p_mapper
-   only in `codonGenomeSpan`, which calls `getCodonRanges`.
+   position table, and the host translates the gene. p2s_mapper calls only
+   g2p_mapper's `getCodonRanges`, from `codonGenomeSpan`, `codingSpans` and
+   `structureCodingSpans`.
 
 **Structure side**
 

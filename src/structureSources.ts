@@ -5,7 +5,13 @@
 // its own; take the entry id from here and ask `fetchPdbEntry` for its
 // residue mapping.
 
-import { finiteNumber, graphqlString, isRecord, strings } from './json.ts'
+import {
+  finiteNumber,
+  graphqlString,
+  isRecord,
+  strings,
+  uniProtEntryOf,
+} from './json.ts'
 import { RCSB_DATA_GRAPHQL_URL, graphqlFetch } from './pdbEntry.ts'
 import { withRetries } from './retry.ts'
 import { parsePdbEntityId } from './structureUrls.ts'
@@ -185,8 +191,6 @@ export function experimentalStructures(
   )
 }
 
-const ISOFORM_SUFFIX = /-\d+$/
-
 /**
  * Every PDB entry aligned to the accession. An accession with none, or one
  * RCSB does not know, is `[]`; an isoform accession is asked as its entry,
@@ -206,7 +210,7 @@ export async function fetchExperimentalStructures(
   const alignments = parseEntityAlignments(
     await query(
       RCSB_SEQUENCE_COORDINATES_URL,
-      entityAlignmentsQuery(uniprotId.replace(ISOFORM_SUFFIX, '')),
+      entityAlignmentsQuery(uniProtEntryOf(uniprotId)),
     ),
   )
   const ids = alignments.map(a => a.entityId)

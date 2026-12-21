@@ -236,6 +236,12 @@ describe('searchUniProtEntries', () => {
 })
 
 describe('searchUniProtByEntryName', () => {
+  it('asks nothing for a name with nothing searchable in it', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+    expect(await searchUniProtByEntryName('  -  ', { fetch })).toEqual([])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('asks the id field and lists reviewed entries first', async () => {
     const calls = stubUniProt(() => ({
       ok: true,

@@ -1,5 +1,5 @@
 import { jsonfetch } from './fetchUtils.ts'
-import { isRecord } from './json.ts'
+import { isRecord, text } from './json.ts'
 import {
   buildUniProtXrefQuery,
   isRecognizedDatabaseId,
@@ -19,8 +19,6 @@ export interface UniProtEntry {
 
 const UNIPROT_FIELDS =
   'accession,id,gene_names,organism_name,protein_name,reviewed'
-
-const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
 const field = (value: unknown, key: string) =>
   isRecord(value) ? value[key] : undefined
@@ -109,17 +107,18 @@ export function buildGeneNameQuery(
  * first. An entry name is not a cross-reference to another database, so
  * `searchUniProtEntries` does not take it; this asks UniProt's `id` field. A
  * name can match a retired entry that UniProt lists without its fields, so an
- * entry is kept only if it carries an accession.
+ * entry is kept only if it carries an accession. A name with no letter, digit
+ * or `_` is no entries, asked nothing.
  */
 export async function searchUniProtByEntryName(
   entryName: string,
   opts?: FetchOptions,
 ): Promise<UniProtEntry[]> {
-  const entries = await searchUniProt(
-    `id:${entryName.replaceAll(/[^A-Za-z0-9_]/g, '')}`,
-    5,
-    opts,
-  )
+  const name = entryName.replaceAll(/[^A-Za-z0-9_]/g, '')
+  if (name === '') {
+    return []
+  }
+  const entries = await searchUniProt(`id:${name}`, 5, opts)
   return entries.toSorted((a, b) => Number(b.isReviewed) - Number(a.isReviewed))
 }
 
