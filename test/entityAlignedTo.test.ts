@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest'
 
-import { entityAlignedTo, withoutStopColumns } from '../src/index.ts'
+import {
+  alignSequences,
+  entityAlignedTo,
+  makeCoordinateMapper,
+  transcriptPos,
+  withoutStopColumns,
+} from '../src/index.ts'
 
 const alignment = (transcriptRow: string, structureRow: string) => ({
   consensus: '',
@@ -60,4 +66,26 @@ test('every terminal stop column goes, and an interior stop stays', () => {
   expect(pa.alns.map(r => r.seq)).toEqual(['MK*AA', 'MKQAA'])
   const untouched = alignment('MKAA', 'MKAA')
   expect(withoutStopColumns(untouched)).toBe(untouched)
+})
+
+// global alignment sets the stop opposite the tag's first residue, since a
+// mismatch (-4) costs less than opening a second gap (-10)
+test('a stop codon aligned to a C-terminal tag residue is not a residue either', () => {
+  const transcript =
+    'MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDP*'
+  const chain = `${transcript.slice(0, -1)}LEHHHHHH`
+  const supplied = alignSequences(transcript, chain, 'needleman_wunsch')
+  expect(supplied.alns[0].seq.endsWith('*')).toBe(true)
+  expect(supplied.alns[1].seq.endsWith('H')).toBe(true)
+  expect(entityAlignedTo(supplied, transcript, [entity('1', chain)])).toEqual({
+    entityId: '1',
+  })
+  const pa = withoutStopColumns(supplied)
+  expect(pa.alns[0].seq.replaceAll('-', '')).toBe(transcript.slice(0, -1))
+  expect(pa.alns[1].seq).toBe(supplied.alns[1].seq)
+  expect(pa.consensus).toHaveLength(pa.alns[0].seq.length)
+  // the stop no longer maps onto the tag
+  expect(
+    makeCoordinateMapper(pa).transcriptToStructure(transcriptPos(58)),
+  ).toBeUndefined()
 })

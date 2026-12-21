@@ -246,9 +246,10 @@ function withoutStopColumns(pa: PairwiseAlignment): PairwiseAlignment
 `entityAlignedTo` names the chain an alignment from outside the package
 describes, or gives the problem to show. Its transcript row has to spell the
 transcript and its structure row one of the chains. `withoutStopColumns` drops
-the trailing columns where a stop codon sits opposite a gap, which an alignment
-made from an unstripped translation ends with; `entityAlignedTo` drops them
-itself.
+the terminal stop codons an alignment made from an unstripped translation ends
+with: a stop opposite a gap goes with its column, and one a global alignment set
+opposite a C-terminal tag residue leaves that residue against a gap.
+`entityAlignedTo` drops them itself.
 
 ### Unmapping residues
 

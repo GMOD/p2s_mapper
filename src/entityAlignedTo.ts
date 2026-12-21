@@ -10,28 +10,46 @@ import type { Entity } from './extractStructureSequences.ts'
 import type { PairwiseAlignment } from './mappings.ts'
 
 /**
- * The alignment without the columns that pair a terminal stop codon with a
- * gap, which an alignment made from an unstripped translation ends with. A
- * stop is no residue of the structure, and every coordinate map counts the
- * transcript without it. Returns `pa` itself when there are none.
+ * The alignment without the terminal stop codons of its transcript row, which
+ * an alignment made from an unstripped translation carries. A stop is no
+ * residue of the structure, and every coordinate map counts the transcript
+ * without it. A stop opposite a gap goes with its column. A global alignment
+ * can instead set it opposite a structure residue, the first of a C-terminal
+ * tag, since a mismatch costs less than opening a gap; that column keeps its
+ * residue against a gap, unmapped. Returns `pa` itself when there are none.
  */
 export function withoutStopColumns(pa: PairwiseAlignment): PairwiseAlignment {
   const t = transcriptAlignedSeq(pa)
   const s = structureAlignedSeq(pa)
-  let end = t.length
-  while (end > 0 && t[end - 1] === '*' && s[end - 1] === '-') {
-    end--
+  // the columns after the transcript's last residue that is not a stop
+  let start = t.length
+  while (start > 0 && (t[start - 1] === '-' || t[start - 1] === '*')) {
+    start--
+  }
+  if (!t.includes('*', start)) {
+    return pa
+  }
+  let tail = ''
+  let structureTail = ''
+  let consensusTail = ''
+  for (let i = start; i < t.length; i++) {
+    const stop = t[i] === '*'
+    if (!stop || s[i] !== '-') {
+      tail += stop ? '-' : t[i]!
+      structureTail += s[i]!
+      if (i < pa.consensus.length) {
+        consensusTail += stop ? ' ' : pa.consensus[i]!
+      }
+    }
   }
   const [a, b] = pa.alns
-  return end === t.length
-    ? pa
-    : {
-        consensus: pa.consensus.slice(0, end),
-        alns: [
-          { ...a, seq: t.slice(0, end) },
-          { ...b, seq: s.slice(0, end) },
-        ],
-      }
+  return {
+    consensus: pa.consensus.slice(0, start) + consensusTail,
+    alns: [
+      { ...a, seq: t.slice(0, start) + tail },
+      { ...b, seq: s.slice(0, start) + structureTail },
+    ],
+  }
 }
 
 /**
