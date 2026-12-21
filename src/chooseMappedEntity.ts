@@ -1,5 +1,6 @@
 import {
   alignmentTooLarge,
+  containedAlignment,
   scoredAlignment,
   selfScore,
 } from './pairwiseAlignment.ts'
@@ -87,9 +88,11 @@ function exactAlignment(protein: string): ScoredAlignment {
 
 /**
  * Align one transcript to one entity, stop codons stripped on both sides. An
- * exact match skips the DP entirely, however long; an oversized pair otherwise
- * returns undefined rather than locking up the tab. Used both to score every
- * entity of a structure and to honour a user's explicit chain choice.
+ * exact match skips the DP entirely, however long. A pair too large for the DP
+ * is aligned only when one sequence holds the other (`containedAlignment`), and
+ * otherwise returns undefined rather than locking up the tab. Used both to
+ * score every entity of a structure and to honour a user's explicit chain
+ * choice.
  */
 export function alignTranscriptToEntity(
   transcript: string,
@@ -101,10 +104,16 @@ export function alignTranscriptToEntity(
   if (sameProtein(t, s)) {
     return exactAlignment(t)
   }
-  if (!t || !s || alignmentTooLarge(t.length, s.length)) {
+  if (!t || !s) {
     return undefined
   }
-  const { alignment, score } = scoredAlignment(t, s, algorithm)
+  const aligned = alignmentTooLarge(t.length, s.length)
+    ? containedAlignment(t, s, algorithm)
+    : scoredAlignment(t, s, algorithm)
+  if (!aligned) {
+    return undefined
+  }
+  const { alignment, score } = aligned
   const matches = alignmentQuality(alignment).identical
   return {
     alignment,
@@ -123,8 +132,10 @@ export function alignTranscriptToEntity(
  * over the shorter sequence wins (see `explainedFraction`). Nucleic-acid
  * entities are never candidates.
  *
- * Returns `undefined` only when there is nothing to map: no transcript, or no
- * protein entity. It never falls back to another entity.
+ * Returns `undefined` when there is nothing to map: no transcript, no protein
+ * entity, or none it can align, every one being too long to align with the
+ * transcript and neither holding the other. It never falls back to another
+ * entity.
  */
 export function chooseMappedEntity(
   transcript: string,

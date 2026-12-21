@@ -21,7 +21,11 @@ import {
   alignTranscriptToEntity,
   chooseMappedEntity,
   explainedFraction,
+  makeCoordinateMapper,
+  selfScore,
+  structurePos,
   structureSeqVsTranscriptSeqMap,
+  transcriptPos,
 } from '../src/index.ts'
 
 const HEMOGLOBIN = [HBA_ALPHA_4HHB_ENTITY0, HBB_BETA_4HHB_ENTITY1]
@@ -203,6 +207,33 @@ test('an exact match too large for the DP still maps, since it needs no DP', () 
   expect(sel?.index).toBe(0)
   expect(sel?.alignment.alns[1].seq).toBe(long)
   expect(sel?.matches).toBe(long.length)
+})
+
+// a 34,350-residue titin isoform against a 1,200-residue chain is 41M cells
+const TITIN_SIZED = 'ACDEFGHIKLMNPQRSTVWY'.repeat(1718)
+const FRAGMENT = 'MKTWLQPERG'.repeat(120)
+
+test('a fragment too large for the DP still maps where the transcript holds it', () => {
+  const transcript = `${TITIN_SIZED.slice(0, 20000)}${FRAGMENT}${TITIN_SIZED.slice(20000)}`
+  const scored = alignTranscriptToEntity(transcript, FRAGMENT, 'smith_waterman')
+  expect(scored?.matches).toBe(FRAGMENT.length)
+  expect(scored?.score).toBe(selfScore(FRAGMENT))
+  const mapper = makeCoordinateMapper(scored!.alignment)
+  expect(mapper.structureToTranscript(structurePos(0))).toBe(20000)
+  expect(mapper.transcriptToStructure(transcriptPos(19999))).toBeUndefined()
+  // a global alignment pays for the end gaps
+  expect(
+    alignTranscriptToEntity(transcript, FRAGMENT, 'needleman_wunsch')?.score,
+  ).toBeLessThan(selfScore(FRAGMENT))
+})
+
+test('an oversized pair neither holding the other is not aligned', () => {
+  expect(
+    alignTranscriptToEntity(TITIN_SIZED, FRAGMENT, 'smith_waterman'),
+  ).toBeUndefined()
+  expect(
+    chooseMappedEntity(TITIN_SIZED, [FRAGMENT], 'smith_waterman'),
+  ).toBeUndefined()
 })
 
 // The alignment's transcript row has to stay in the same coordinate space as

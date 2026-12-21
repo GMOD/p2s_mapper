@@ -42,7 +42,7 @@ scoredAlignment('MKVLA', 'MKILA', 'smith_waterman').score // 21
 smithWaterman('HEAGAWGHEE', 'PAWHEAE').alignedSeq1 // '-HEAGAWGHE--E'
 ```
 
-<!-- GENERATED: alignSequences scoredAlignment smithWaterman needlemanWunsch AlignmentResult selfScore alignmentTooLarge MAX_ALIGNMENT_CELLS -->
+<!-- GENERATED: alignSequences scoredAlignment smithWaterman needlemanWunsch AlignmentResult selfScore alignmentTooLarge MAX_ALIGNMENT_CELLS containedAlignment -->
 
 ```ts
 function alignSequences(
@@ -82,6 +82,12 @@ function selfScore(seq: string): number
 function alignmentTooLarge(len1: number, len2: number): boolean
 
 const MAX_ALIGNMENT_CELLS: 40000000
+
+function containedAlignment(
+  transcript: string,
+  structure: string,
+  algorithm: AlignmentAlgorithm,
+): { alignment: PairwiseAlignment; score: number } | undefined
 ```
 
 <!-- /GENERATED -->
@@ -99,6 +105,9 @@ const MAX_ALIGNMENT_CELLS: 40000000
 - The DP table is capped at `MAX_ALIGNMENT_CELLS` (about 40 MB and a second of
   work). Past it the aligners throw; check `alignmentTooLarge` first when there
   are several candidates and some may be huge.
+- `containedAlignment` aligns a pair where one sequence holds the other letter
+  for letter without the DP, in linear time, so a structure of a fragment of
+  titin still maps. `alignTranscriptToEntity` uses it past the cap.
 - `selfScore` is the score of a sequence against itself without gaps, which is
   the score `alignTranscriptToEntity` gives an exact match.
 
@@ -1242,7 +1251,8 @@ interface RankedIsoform {
   /** residues of the translation, terminal stop codon not counted */
   length: number
   /** identical residues against the structure, for an isoform that does not
-   * match it exactly; undefined with no structure to compare to */
+   * match it exactly; undefined with no structure to compare to, or when the
+   * pair is too long to align (see `alignTranscriptToEntity`) */
   identical?: number
   /** that alignment's score, which ranks the non-matching isoforms */
   score?: number
@@ -1264,12 +1274,14 @@ interface ClassifiedIsoforms {
 structure's sequence, and ranks the rest by alignment score, then identical
 residues, then length. Score comes first because an isoform with an exon the
 structure lacks still aligns every structure residue, across a gap (1MH1 against
-Rac1 and Rac1b).
+Rac1 and Rac1b). An isoform too long to align with the structure, and not
+holding it, has no `identical` or `score` and ranks after every scored one.
 
 `pickStructureSequence` chooses the chain to rank against. It picks a chain some
 isoform translates to exactly, else the chain `chooseMappedEntity` maps the
 longest isoform to. On 1H26 the first chain is CDK2, while the p53 peptide is
-the third.
+the third. It returns `undefined` when the longest isoform is too long to align
+with every chain.
 
 ## UniProt mapping
 

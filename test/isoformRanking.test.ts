@@ -105,6 +105,31 @@ describe('selectBestTranscript', () => {
   })
 })
 
+describe('isoforms too long to align with the structure', () => {
+  const titinSized = 'ACDEFGHIKLMNPQRSTVWY'.repeat(1718)
+  const structureSequence = 'MKTWLQPERG'.repeat(120)
+
+  test('one holding the structure ranks by its alignment, not as a zero', () => {
+    const { nonMatches } = classifyIsoforms({
+      structureSequence,
+      isoforms: [
+        { id: 'short', seq: 'MKTWLQPERG'.repeat(9) },
+        { id: 'holds', seq: `${titinSized}${structureSequence}` },
+      ],
+    })
+    expect(nonMatches.map(r => r.id)).toEqual(['holds', 'short'])
+    expect(nonMatches[0]?.identical).toBe(structureSequence.length)
+  })
+
+  test('one not holding it has no score, rather than a score of 0', () => {
+    const { nonMatches } = classifyIsoforms({
+      structureSequence,
+      isoforms: [{ id: 'unrelated', seq: titinSized }],
+    })
+    expect(nonMatches).toEqual([{ id: 'unrelated', length: titinSized.length }])
+  })
+})
+
 describe('pickStructureSequence', () => {
   test('no structure sequences', () => {
     expect(pickStructureSequence(undefined, isoforms('MKV'))).toBe(undefined)
@@ -127,6 +152,19 @@ describe('pickStructureSequence', () => {
   test('falls back to the first chain when nothing aligns or has loaded', () => {
     expect(pickStructureSequence(['AAA', 'GGG'], isoforms('WWW'))).toBe('AAA')
     expect(pickStructureSequence(['AAA', 'BBB'], undefined)).toBe('AAA')
+  })
+
+  test('no chain when the longest isoform is too long to align with any', () => {
+    const titinSized = 'ACDEFGHIKLMNPQRSTVWY'.repeat(1718)
+    const chain = 'MKTWLQPERG'.repeat(120)
+    expect(pickStructureSequence([chain], isoforms(titinSized))).toBe(undefined)
+    // one that holds the chain still finds it
+    expect(
+      pickStructureSequence(
+        ['G'.repeat(10), chain],
+        isoforms(`${titinSized}${chain}`),
+      ),
+    ).toBe(chain)
   })
 
   // With no exact match the first chain was CDK2, and p53β, which ends before

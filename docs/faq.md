@@ -141,9 +141,11 @@ ahead.
 ## What about very large proteins?
 
 Alignment costs time and memory proportional to the product of the two lengths.
-`alignmentTooLarge` skips pairs over 40 million cells, and
-`alignTranscriptToEntity` returns `undefined` for them, so a titin-sized
-transcript cannot lock up or crash the tab.
+`alignmentTooLarge` skips pairs over 40 million cells, so a titin-sized
+transcript cannot lock up or crash the tab. Past the cap,
+`alignTranscriptToEntity` still aligns a chain the transcript holds letter for
+letter, or one that holds the transcript, which needs no DP, and returns
+`undefined` for any other pair.
 
 ## What does the package not guard against?
 

@@ -383,6 +383,48 @@ function buildConsensus(alignedSeq1: string, alignedSeq2: string) {
   return chars.join('')
 }
 
+/**
+ * The alignment of two sequences one of which holds the other letter for
+ * letter, found without the DP: the shorter opposite its first copy in the
+ * longer, the rest of the longer against gaps. Undefined when neither holds the
+ * other. Linear, so it serves a pair past `MAX_ALIGNMENT_CELLS`, such as a
+ * structure of a fragment of titin. For the twenty standard residues it is the
+ * alignment Smith-Waterman finds, since no residue scores higher against
+ * another than against itself; a global alignment's score also pays for its
+ * end gaps.
+ */
+export function containedAlignment(
+  transcript: string,
+  structure: string,
+  algorithm: AlignmentAlgorithm,
+): { alignment: PairwiseAlignment; score: number } | undefined {
+  const transcriptLonger = transcript.length >= structure.length
+  const [longer, shorter] = transcriptLonger
+    ? [transcript, structure]
+    : [structure, transcript]
+  const at = shorter ? longer.indexOf(shorter) : -1
+  if (at === -1) {
+    return undefined
+  }
+  const after = longer.length - at - shorter.length
+  const padded = '-'.repeat(at) + shorter + '-'.repeat(after)
+  const [row1, row2] = transcriptLonger ? [longer, padded] : [padded, longer]
+  const endGap = (length: number) =>
+    length > 0 ? GAP_OPEN + (length - 1) * GAP_EXTEND : 0
+  return {
+    alignment: {
+      consensus: buildConsensus(row1, row2),
+      alns: [
+        { id: 'a', seq: row1 },
+        { id: 'b', seq: row2 },
+      ],
+    },
+    score:
+      selfScore(shorter) +
+      (algorithm === 'smith_waterman' ? 0 : endGap(at) + endGap(after)),
+  }
+}
+
 /** The score of a sequence aligned to itself with no gaps. */
 export function selfScore(seq: string) {
   let score = 0

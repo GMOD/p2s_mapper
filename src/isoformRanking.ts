@@ -16,7 +16,8 @@ export interface RankedIsoform {
   /** residues of the translation, terminal stop codon not counted */
   length: number
   /** identical residues against the structure, for an isoform that does not
-   * match it exactly; undefined with no structure to compare to */
+   * match it exactly; undefined with no structure to compare to, or when the
+   * pair is too long to align (see `alignTranscriptToEntity`) */
   identical?: number
   /** that alignment's score, which ranks the non-matching isoforms */
   score?: number
@@ -33,7 +34,7 @@ export interface ClassifiedIsoforms {
 
 function alignToStructure(isoform: string, structure: string) {
   const scored = alignTranscriptToEntity(isoform, structure, 'smith_waterman')
-  return { identical: scored?.matches ?? 0, score: scored?.score ?? 0 }
+  return scored ? { identical: scored.matches, score: scored.score } : {}
 }
 
 /**
@@ -49,7 +50,8 @@ function alignToStructure(isoform: string, structure: string) {
  *
  * Each isoform that does not match exactly costs an O(len²) alignment, a
  * second of work for a titin-sized one, so a UI keeps the result rather than
- * ranking again on every render.
+ * ranking again on every render. One too long to align with the structure,
+ * and not holding it, has no score and ranks after every scored one.
  */
 export function classifyIsoforms({
   isoforms,
@@ -105,7 +107,9 @@ export function selectBestTranscript(args: {
 /**
  * Which of a structure's protein chains isoforms are compared against: one some
  * isoform translates to exactly, else the chain `chooseMappedEntity` would map
- * the longest isoform to, never simply the first (CDK2, on 1H26).
+ * the longest isoform to, never simply the first (CDK2, on 1H26). Undefined
+ * when it maps the longest to none, every chain being too long to align with
+ * it; the first chain when no isoform has a translation to compare.
  * `structureSequences` must hold protein chains only.
  */
 export function pickStructureSequence(
@@ -124,8 +128,13 @@ export function pickStructureSequence(
     (a, b) => (a !== undefined && a.length >= b.length ? a : b),
     undefined,
   )
-  const aligned = longest
-    ? chooseMappedEntity(longest, structureSequences, 'smith_waterman')
-    : undefined
-  return structureSequences[aligned?.index ?? 0]
+  if (!longest) {
+    return structureSequences[0]
+  }
+  const aligned = chooseMappedEntity(
+    longest,
+    structureSequences,
+    'smith_waterman',
+  )
+  return aligned ? structureSequences[aligned.index] : undefined
 }
