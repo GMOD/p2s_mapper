@@ -461,3 +461,16 @@ test('an extended entry id still numbers its entities', () => {
   expect(entry?.proteinSequences).toEqual(['MEEP', 'GSHM'])
   expect(entry?.mappings.map(m => m.segments[0]?.entityId)).toEqual(['1', '2'])
 })
+
+test("a GraphQL request keeps the caller's headers beside its content type", async () => {
+  let sent = new Headers()
+  await fetchLabelChains('1tup', {
+    headers: { authorization: 'Bearer t' },
+    fetch: ((_url: string, init?: RequestInit) => {
+      sent = new Headers(init?.headers)
+      return Promise.resolve(new Response(JSON.stringify({ data: {} })))
+    }) as typeof globalThis.fetch,
+  })
+  expect(sent.get('authorization')).toBe('Bearer t')
+  expect(sent.get('content-type')).toBe('application/json')
+})

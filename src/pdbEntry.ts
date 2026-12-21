@@ -11,6 +11,7 @@ import {
   jsonfetch,
   timeout,
 } from './fetchUtils.ts'
+import { withHeader } from './headers.ts'
 import { finiteNumber, graphqlString, isRecord, strings } from './json.ts'
 import { parsePdbEntityId } from './structureUrls.ts'
 
@@ -61,7 +62,7 @@ export async function graphqlFetch(
   const json: unknown = await jsonfetch(url, {
     ...opts,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: withHeader(opts?.headers, 'Content-Type', 'application/json'),
     body: JSON.stringify({ query, variables }),
   })
   const errors = isRecord(json) ? json.errors : undefined

@@ -9,10 +9,12 @@
 import {
   abortError,
   httpError,
+  isDefinitiveFailure,
   myfetch,
   rawfetch,
   timeout,
 } from './fetchUtils.ts'
+import { withHeader } from './headers.ts'
 import { isRecord } from './json.ts'
 
 import type { FetchOptions } from './fetchUtils.ts'
@@ -252,7 +254,8 @@ export function foldseekHitPairs(
   return pairs
 }
 
-const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' }
+const form = (headers: HeadersInit | undefined) =>
+  withHeader(headers, 'Content-Type', 'application/x-www-form-urlencoded')
 
 /**
  * The 3Di string of a sequence, from 3di.foldseek.com. `text` may be FASTA; the
@@ -304,7 +307,7 @@ export async function submitFoldseekSearch(
   const response = await rawfetch(url, {
     ...opts,
     method: 'POST',
-    headers: FORM,
+    headers: form(opts?.headers),
     body,
   })
   if (!response.ok) {
@@ -339,10 +342,21 @@ export interface FoldseekWaitOptions extends FetchOptions {
   pollMs?: number
 }
 
+// Polls in a row that may fail before the wait gives up: a 5xx or a dropped
+// connection mid-search is often gone by the next poll, and a search can have
+// been queued for a minute by then.
+const MAX_POLL_FAILURES = 3
+
+const isTimeout = (e: unknown) =>
+  e instanceof DOMException && e.name === 'TimeoutError'
+
 /**
  * Polls a ticket until it completes and returns the structured result. Throws
  * on a failed search, on a refusal (a rate limit comes back as the ticket's
- * status), and when the time budget runs out. The caller's `signal` cancels it.
+ * status), and when the time budget runs out, which bounds each request too,
+ * so a hung one cannot outlast it. A poll that fails with a 5xx or a network
+ * error is asked again, up to `MAX_POLL_FAILURES` in a row; a 4xx is final.
+ * The caller's `signal` cancels it.
  */
 export async function waitForFoldseekResults(
   ticketId: string,
@@ -354,29 +368,69 @@ export async function waitForFoldseekResults(
   }: FoldseekWaitOptions = {},
 ): Promise<FoldseekResult> {
   const startedAt = Date.now()
-  while (Date.now() - startedAt < timeoutMs) {
-    if (opts.signal?.aborted) {
-      throw abortError(opts.signal)
+  const caller = opts.signal ?? undefined
+  const expired = () => Date.now() - startedAt >= timeoutMs
+  const timedOut = (cause?: unknown) =>
+    new Error(
+      `Foldseek search timed out after ${Math.round(timeoutMs / 1000)}s`,
+      cause === undefined ? undefined : { cause },
+    )
+  const withinBudget = () => {
+    const left = AbortSignal.timeout(
+      Math.max(timeoutMs - (Date.now() - startedAt), 0),
+    )
+    return caller ? AbortSignal.any([caller, left]) : left
+  }
+  // the caller's abort passes through as itself; the budget's own timeout
+  // becomes the timed-out error
+  const rethrow = (e: unknown): never => {
+    throw !caller?.aborted && (isTimeout(e) || expired()) ? timedOut(e) : e
+  }
+  let failures = 0
+  while (!expired()) {
+    if (caller?.aborted) {
+      throw abortError(caller)
     }
-    const res = await myfetch('https://search.foldseek.com/api/tickets', {
-      ...opts,
-      method: 'POST',
-      headers: FORM,
-      body: new URLSearchParams({ 'tickets[]': ticketId }),
-    })
-    const body: unknown = await res.json()
-    const first: unknown = Array.isArray(body) ? body[0] : undefined
+    let first: unknown
+    try {
+      const res = await myfetch('https://search.foldseek.com/api/tickets', {
+        ...opts,
+        signal: withinBudget(),
+        method: 'POST',
+        headers: form(opts.headers),
+        body: new URLSearchParams({ 'tickets[]': ticketId }),
+      })
+      const body: unknown = await res.json()
+      first = Array.isArray(body) ? body[0] : undefined
+      failures = 0
+    } catch (e) {
+      if (
+        caller?.aborted ||
+        isTimeout(e) ||
+        expired() ||
+        isDefinitiveFailure(e) ||
+        ++failures >= MAX_POLL_FAILURES
+      ) {
+        rethrow(e)
+      }
+      await timeout(pollMs, caller)
+      continue
+    }
     if (!isRecord(first) || typeof first.status !== 'string') {
       throw new Error('Foldseek returned no ticket status')
     }
     const state = first.status
     if (state === 'COMPLETE') {
       onStatus?.('Fetching results...')
-      const result = await myfetch(
-        `https://search.foldseek.com/api/result/${encodeURIComponent(ticketId)}/0`,
-        opts,
-      )
-      return parseFoldseekResponse(await result.json())
+      try {
+        const result = await myfetch(
+          `https://search.foldseek.com/api/result/${encodeURIComponent(ticketId)}/0`,
+          { ...opts, signal: withinBudget() },
+        )
+        return parseFoldseekResponse(await result.json())
+      } catch (e) {
+        return rethrow(e)
+      }
     }
     // the server also answers RATELIMIT, MAINTENANCE and UNKNOWN, none of
     // which a wait resolves
@@ -388,11 +442,9 @@ export async function waitForFoldseekResults(
     onStatus?.(
       `Search ${state.toLowerCase()}... (${Math.round((Date.now() - startedAt) / 1000)}s)`,
     )
-    await timeout(pollMs, opts.signal ?? undefined)
+    await timeout(pollMs, caller)
   }
-  throw new Error(
-    `Foldseek search timed out after ${Math.round(timeoutMs / 1000)}s`,
-  )
+  throw timedOut()
 }
 
 export interface FoldseekSearchOptions extends FoldseekWaitOptions {
@@ -410,10 +462,11 @@ export async function searchFoldseek(
   sequence: string,
   { databases, onStatus, ...wait }: FoldseekSearchOptions = {},
 ): Promise<FoldseekHit[]> {
-  const { signal, fetch } = wait
+  const { signal, fetch, headers } = wait
   const fetchOpts = {
     ...(signal ? { signal } : {}),
     ...(fetch ? { fetch } : {}),
+    ...(headers ? { headers } : {}),
   }
   onStatus?.('Predicting 3Di')
   const { aaSequence, di3Sequence } = await predict3Di(sequence, fetchOpts)

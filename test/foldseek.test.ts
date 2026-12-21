@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  abortError,
   FOLDSEEK_MAX_RESIDUES,
   cleanFoldseekSequence,
   foldseekHitPairs,
@@ -305,6 +306,85 @@ describe('the steps on their own', () => {
         fetch: reply([{ status: 'RATELIMIT' }]),
       }),
     ).rejects.toThrow(/failed: RATELIMIT/)
+  })
+
+  it('asks again after a poll fails on the network or with a 5xx', async () => {
+    let polls = 0
+    const fetch = ((input: string) => {
+      if (input.endsWith('/api/tickets')) {
+        polls++
+        return polls === 1
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : polls === 2
+            ? Promise.resolve(new Response('busy', { status: 503 }))
+            : Promise.resolve(
+                new Response(JSON.stringify([{ status: 'COMPLETE' }])),
+              )
+      }
+      return Promise.resolve(new Response(JSON.stringify({ results: [] })))
+    }) as typeof globalThis.fetch
+    expect(
+      await waitForFoldseekResults('abc', { fetch, pollMs: 1 }),
+    ).toMatchObject({ results: [] })
+    expect(polls).toBe(3)
+  })
+
+  it('gives up on a 4xx poll, and after three failures in a row', async () => {
+    let polls = 0
+    const failing = (status: number) =>
+      (() => {
+        polls++
+        return Promise.resolve(new Response('no', { status }))
+      }) as typeof globalThis.fetch
+    await expect(
+      waitForFoldseekResults('abc', { fetch: failing(404), pollMs: 1 }),
+    ).rejects.toThrow(/HTTP 404/)
+    expect(polls).toBe(1)
+    polls = 0
+    await expect(
+      waitForFoldseekResults('abc', { fetch: failing(502), pollMs: 1 }),
+    ).rejects.toThrow(/HTTP 502/)
+    expect(polls).toBe(3)
+  })
+
+  it('bounds a request that never answers by the time budget', async () => {
+    const hung = ((_input: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal
+        signal?.addEventListener('abort', () => {
+          reject(abortError(signal))
+        })
+      })) as typeof globalThis.fetch
+    await expect(
+      waitForFoldseekResults('abc', { fetch: hung, timeoutMs: 30 }),
+    ).rejects.toThrow('timed out after')
+  })
+
+  it("keeps the caller's headers beside its own content type", async () => {
+    const seen: Headers[] = []
+    const fetch = ((input: string, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers))
+      return Promise.resolve(
+        new Response(
+          input.includes('3di.')
+            ? '"DD"'
+            : input.endsWith('/api/ticket')
+              ? JSON.stringify({ id: 'T1', status: 'PENDING' })
+              : input.endsWith('/api/tickets')
+                ? JSON.stringify([{ status: 'COMPLETE' }])
+                : JSON.stringify({ results: [] }),
+        ),
+      )
+    }) as typeof globalThis.fetch
+    await searchFoldseek('ACDEF', {
+      fetch,
+      headers: { 'x-trace': 't1' },
+      pollMs: 1,
+    })
+    expect(seen.map(h => h.get('x-trace'))).toEqual(['t1', 't1', 't1', 't1'])
+    expect(seen[1]?.get('content-type')).toBe(
+      'application/x-www-form-urlencoded',
+    )
   })
 
   it('names a poll that answers without a status', async () => {

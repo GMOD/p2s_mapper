@@ -2166,8 +2166,10 @@ const DEFAULT_FOLDSEEK_DATABASES: FoldseekDatabaseId[]
 - `submitFoldseekSearch` reports a refusal. The server answers a rate limit or
   maintenance as a 200 with no ticket id, which would otherwise be polled.
 - `waitForFoldseekResults` throws on a failed search, on a ticket whose status
-  is not pending, running or complete, and when the time budget runs out.
-  `signal` cancels it.
+  is not pending, running or complete, and when the time budget runs out. The
+  budget bounds each request too, so a hung one cannot outlast it. A poll that
+  fails with a 5xx or a network error is asked again, up to three in a row; a
+  4xx is final. `signal` cancels it.
 - `parseFoldseekResponse` keeps every field the server sent, one list of
   alignments per query and per database. `parseFoldseekResult` and
   `searchFoldseek` list the first query's alignments of all databases as hits
