@@ -1,3 +1,9 @@
+## [3.6.0](https://github.com/GMOD/p2s_mapper/compare/v3.5.0...v3.6.0) (2026-12-21)
+
+### Features
+
+- Tell residues 100, 100A and 100B apart by their insertion codes ([d137ee6](https://github.com/GMOD/p2s_mapper/commit/d137ee685feedf5050b00cb59c304cfa784902c2))
+
 ## [3.5.0](https://github.com/GMOD/p2s_mapper/compare/v3.4.0...v3.5.0) (2026-12-21)
 
 ### Bug Fixes
