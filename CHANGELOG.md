@@ -1,3 +1,20 @@
+## [3.5.0](https://github.com/GMOD/p2s_mapper/compare/v3.4.0...v3.5.0) (2026-12-21)
+
+### Bug Fixes
+
+- Accept extended PDB ids, and open Foldseek AlphaFold hits at the current model version ([22785a6](https://github.com/GMOD/p2s_mapper/commit/22785a622abef25bfea927f6f3f025be3847f2d6))
+- Keep a UniProt search's input inside its query, and an abort an abort ([042fc1a](https://github.com/GMOD/p2s_mapper/commit/042fc1abee978699be2b514ce0fce6cd9d9c6eca))
+- Keep the caller's headers on POSTs, and let a Foldseek wait survive a failed poll and bound a hung one ([0f6460c](https://github.com/GMOD/p2s_mapper/commit/0f6460c0e38cc8d9ddf46d7946909cb8e7f86366))
+- WithoutStopColumns drops a terminal stop that a global alignment set opposite a tag residue ([fc657e7](https://github.com/GMOD/p2s_mapper/commit/fc657e7e57b81fe933f475ca88c6b9c848fec9ed))
+- Map a structure fragment of a protein too long to align, and stop ranking an unaligned isoform as a zero ([df405eb](https://github.com/GMOD/p2s_mapper/commit/df405eb6f6992d5c7bbbddcb9339d79ea13ed576))
+- A Foldseek failure that lands after the budget keeps its own message ([45ec8a8](https://github.com/GMOD/p2s_mapper/commit/45ec8a81dded299d804cc22d58578e866567a365))
+- Retry every RCSB lookup as fetchPdbEntry does, each attempt bounded ([b1638e0](https://github.com/GMOD/p2s_mapper/commit/b1638e032c5ae14395a90f07ee16e77ba43bea61))
+- Foldseek keeps a database's good hits beside a malformed one, and checks what it sends and draws ([48c191f](https://github.com/GMOD/p2s_mapper/commit/48c191fd252fe88ef9a7f54d7df0fa41033226da))
+
+### Refactoring
+
+- Share the response-reading and accession helpers, encode ids in URLs ([0a9aa00](https://github.com/GMOD/p2s_mapper/commit/0a9aa00e7d10feaf01a1c2a9a6020b86749d7a0c))
+
 ## [3.4.0](https://github.com/GMOD/p2s_mapper/compare/v3.3.0...v3.4.0) (2026-12-19)
 
 ### Bug Fixes
