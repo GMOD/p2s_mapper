@@ -5,6 +5,7 @@
 
 import { isRecord, strings } from './json.ts'
 import { RCSB_DATA_GRAPHQL_URL, graphqlFetch } from './pdbEntry.ts'
+import { withRetries } from './retry.ts'
 
 import type { FetchOptions } from './fetchUtils.ts'
 
@@ -124,21 +125,27 @@ export function parsePdbEntrySummaries(
 }
 
 /**
- * Title, polymers and ligands of each entry, asked in batches sent together.
- * Ids in either case; the map is keyed in lower case.
+ * Title, polymers and ligands of each entry, asked in batches sent together,
+ * each retried as `withRetries` does. Ids in either case; the map is keyed in
+ * lower case.
  */
 export async function fetchPdbEntrySummaries(
   pdbIds: readonly string[],
   opts?: FetchOptions,
 ): Promise<Map<string, PdbEntrySummary>> {
+  const { signal, ...rest } = opts ?? {}
   const ids = [...new Set(pdbIds.map(id => id.toUpperCase()))]
   const batches = await Promise.all(
     Array.from({ length: Math.ceil(ids.length / SUMMARIES_BATCH) }, (_, i) =>
-      graphqlFetch(
-        RCSB_DATA_GRAPHQL_URL,
-        PDB_ENTRY_SUMMARIES_QUERY,
-        { ids: ids.slice(i * SUMMARIES_BATCH, (i + 1) * SUMMARIES_BATCH) },
-        opts,
+      withRetries(
+        attempt =>
+          graphqlFetch(
+            RCSB_DATA_GRAPHQL_URL,
+            PDB_ENTRY_SUMMARIES_QUERY,
+            { ids: ids.slice(i * SUMMARIES_BATCH, (i + 1) * SUMMARIES_BATCH) },
+            { ...rest, signal: attempt },
+          ),
+        signal,
       ),
     ),
   )

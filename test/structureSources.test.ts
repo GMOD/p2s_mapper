@@ -279,3 +279,15 @@ test('splits a long entity list into batches sent together', async () => {
   expect(maxInFlight).toBe(2)
   expect(found).toHaveLength(1500)
 })
+
+// one dropped request would otherwise leave the list empty for the session
+test('a request that fails with a 5xx is asked again', async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+    .mockResolvedValue(
+      Response.json({ data: { alignments: { target_alignments: [] } } }),
+    )
+  expect(await fetchExperimentalStructures('P04637', { fetch })).toEqual([])
+  expect(fetch).toHaveBeenCalledTimes(2)
+})

@@ -7,6 +7,7 @@
 
 import { finiteNumber, graphqlString, isRecord, strings } from './json.ts'
 import { RCSB_DATA_GRAPHQL_URL, graphqlFetch } from './pdbEntry.ts'
+import { withRetries } from './retry.ts'
 import { parsePdbEntityId } from './structureUrls.ts'
 
 import type { FetchOptions } from './fetchUtils.ts'
@@ -189,29 +190,31 @@ const ISOFORM_SUFFIX = /-\d+$/
 /**
  * Every PDB entry aligned to the accession. An accession with none, or one
  * RCSB does not know, is `[]`; an isoform accession is asked as its entry,
- * which is what the alignment is numbered on.
+ * which is what the alignment is numbered on. Each request is retried as
+ * `withRetries` does.
  */
 export async function fetchExperimentalStructures(
   uniprotId: string,
   opts?: FetchOptions,
 ): Promise<ExperimentalStructure[]> {
+  const { signal, ...rest } = opts ?? {}
+  const query = (url: string, q: string, variables?: Record<string, unknown>) =>
+    withRetries(
+      attempt => graphqlFetch(url, q, variables, { ...rest, signal: attempt }),
+      signal,
+    )
   const alignments = parseEntityAlignments(
-    await graphqlFetch(
+    await query(
       RCSB_SEQUENCE_COORDINATES_URL,
       entityAlignmentsQuery(uniprotId.replace(ISOFORM_SUFFIX, '')),
-      undefined,
-      opts,
     ),
   )
   const ids = alignments.map(a => a.entityId)
   const batches = await Promise.all(
     Array.from({ length: Math.ceil(ids.length / DETAILS_BATCH) }, (_, i) =>
-      graphqlFetch(
-        RCSB_DATA_GRAPHQL_URL,
-        ENTITY_DETAILS_QUERY,
-        { ids: ids.slice(i * DETAILS_BATCH, (i + 1) * DETAILS_BATCH) },
-        opts,
-      ),
+      query(RCSB_DATA_GRAPHQL_URL, ENTITY_DETAILS_QUERY, {
+        ids: ids.slice(i * DETAILS_BATCH, (i + 1) * DETAILS_BATCH),
+      }),
     ),
   )
   return experimentalStructures(

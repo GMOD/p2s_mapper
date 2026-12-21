@@ -5,14 +5,10 @@
 // and agreed with PDBe's SIFTS on every residue of 23 entries checked
 // (2026-10-11, 1TUP, 2RH1, 4HHB, 7K00 among them), in a tenth of the time.
 
-import {
-  HttpError,
-  isDefinitiveFailure,
-  jsonfetch,
-  timeout,
-} from './fetchUtils.ts'
+import { HttpError, jsonfetch } from './fetchUtils.ts'
 import { withHeader } from './headers.ts'
 import { finiteNumber, graphqlString, isRecord, strings } from './json.ts'
+import { withRetries } from './retry.ts'
 import { parsePdbEntityId } from './structureUrls.ts'
 
 import type { FetchOptions } from './fetchUtils.ts'
@@ -44,10 +40,6 @@ export function pdbEntryQuery(pdbId: string) {
 } } }`
 }
 
-const RETRY_DELAYS_MS = [1000, 3000]
-// bounded, since a view reports itself loading until the entry answers
-const TIMEOUT_MS = 20_000
-
 /**
  * A GraphQL request. The server answers 200 whatever happened, so a failure
  * is read from the body's `errors`, and counts as a 400: the server
@@ -78,43 +70,33 @@ export async function graphqlFetch(
 }
 
 /**
- * The entry, retried twice: one failed request would otherwise leave a fusion
- * construct mapped onto its partner for the whole session. An id RCSB has no
- * entry for is a 404, which is not retried, since that answer cannot change.
+ * The entry, retried as `withRetries` does: one failed request would otherwise
+ * leave a fusion construct mapped onto its partner for the whole session. An
+ * id RCSB has no entry for is a 404, which is not retried, since that answer
+ * cannot change.
  */
 export async function fetchPdbEntry(
   pdbId: string,
   opts?: FetchOptions,
 ): Promise<PdbEntry> {
-  const { signal: caller, ...rest } = opts ?? {}
-  const signal = caller ?? undefined
-  const deadline = () =>
-    signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])
-      : AbortSignal.timeout(TIMEOUT_MS)
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const entry = parsePdbEntry(
-        await graphqlFetch(
-          RCSB_DATA_GRAPHQL_URL,
-          pdbEntryQuery(pdbId),
-          undefined,
-          { ...rest, signal: deadline() },
-        ),
-      )
-      if (!entry) {
-        throw new HttpError(`RCSB has no entry ${pdbId.toUpperCase()}`, 404)
-      }
-      return entry
-    } catch (e) {
-      const delay = RETRY_DELAYS_MS[attempt]
-      // the caller's own abort is not a failure to retry either
-      if (delay === undefined || isDefinitiveFailure(e) || signal?.aborted) {
-        throw e
-      }
-      await timeout(delay, signal)
+  const { signal, ...rest } = opts ?? {}
+  return withRetries(async attempt => {
+    const entry = parsePdbEntry(
+      await graphqlFetch(
+        RCSB_DATA_GRAPHQL_URL,
+        pdbEntryQuery(pdbId),
+        undefined,
+        {
+          ...rest,
+          signal: attempt,
+        },
+      ),
+    )
+    if (!entry) {
+      throw new HttpError(`RCSB has no entry ${pdbId.toUpperCase()}`, 404)
     }
-  }
+    return entry
+  }, signal)
 }
 
 /**
@@ -152,14 +134,23 @@ export function parseLabelChains(data: unknown) {
   return chains
 }
 
-/** Author chain id to `label_asym_id` for every chain of an entry. */
+/** Author chain id to `label_asym_id` for every chain of an entry, retried
+ * as `withRetries` does. */
 export async function fetchLabelChains(pdbId: string, opts?: FetchOptions) {
+  const { signal, ...rest } = opts ?? {}
   return parseLabelChains(
-    await graphqlFetch(
-      RCSB_DATA_GRAPHQL_URL,
-      labelChainsQuery(pdbId),
-      undefined,
-      opts,
+    await withRetries(
+      attempt =>
+        graphqlFetch(
+          RCSB_DATA_GRAPHQL_URL,
+          labelChainsQuery(pdbId),
+          undefined,
+          {
+            ...rest,
+            signal: attempt,
+          },
+        ),
+      signal,
     ),
   )
 }

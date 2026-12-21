@@ -218,3 +218,19 @@ test('an RCSB error is thrown, naming the host', async () => {
     'data.rcsb.org: Validation error',
   )
 })
+
+test('a batch that fails with a 5xx is asked again; a GraphQL error is not', async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(new Response('busy', { status: 502 }))
+    .mockResolvedValue(Response.json({ data: { entries: [] } }))
+  expect((await fetchPdbEntrySummaries(['9BTM'], { fetch })).size).toBe(0)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  const refused = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(Response.json({ errors: [{ message: 'too many' }] }))
+  await expect(
+    fetchPdbEntrySummaries(['9BTM'], { fetch: refused }),
+  ).rejects.toThrow('too many')
+  expect(refused).toHaveBeenCalledTimes(1)
+})

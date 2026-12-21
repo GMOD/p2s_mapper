@@ -1376,12 +1376,13 @@ GraphQL call to RCSB's data API. The answer is a few kB, so a host can label an
 isoform list without downloading the structure file, which for a ribosome is
 large.
 
-`fetchPdbEntry` retries twice within a 20-second deadline. It does not retry an
-id RCSB has no entry for, which throws a 404 `HttpError`, or a GraphQL error,
-which throws as a 400, because asking again gets the same answer. For an entry
-with no UniProt alignment, such as DNA alone, it returns empty `mappings`.
-`structStart` and `structEnd` are 0-based inclusive structure positions;
-`unpStart` and `unpEnd` are 1-based UniProt positions.
+`fetchPdbEntry`, `fetchLabelChains`, `fetchExperimentalStructures` and
+`fetchPdbEntrySummaries` give each request 20 seconds and retry it twice, at 1 s
+and 3 s. They do not retry an id RCSB has no entry for, which throws a 404
+`HttpError`, or a GraphQL error, which throws as a 400, because asking again
+gets the same answer. For an entry with no UniProt alignment, such as DNA alone,
+it returns empty `mappings`. `structStart` and `structEnd` are 0-based inclusive
+structure positions; `unpStart` and `unpEnd` are 1-based UniProt positions.
 
 We compared RCSB with PDBe's SIFTS API on 23 entries on 2026-10-11, including
 1TUP, 2RH1, 4HHB and the 7K00 ribosome, and every mapped residue agreed. RCSB
