@@ -38,6 +38,11 @@ ids. Convert with one of:
 Mol\*'s hover shows: in 1TUP, position 154 is residue 248. `Entity.authSeqIds`
 lists it; use it for display only, and don't pass it to a coordinate map.
 
+Some files call several residues by one number. An antibody in Kabat numbering
+has residues 100, 100A and 100B, told apart by `pdbx_PDB_ins_code`, which
+`Entity.authInsCodes` lists. Show residues with `residueLabel`, which writes
+"100A", rather than `residueNumber`, which calls all three 100.
+
 ## UniProt positions
 
 UniProt positions are 1-based. `makeUniProtPositionMap` converts them with the

@@ -116,3 +116,28 @@ test('a range far past the structure costs nothing to resolve', () => {
     { start: 1, end: 3 },
   ])
 })
+
+// Kabat numbering: 99, 100, 100A, 100B, 101
+const kabat = {
+  entityId: '1',
+  seq: 'GYCDW',
+  seqIds: [1, 2, 3, 4, 5],
+  authSeqIds: [99, 100, 100, 100, 101],
+  authInsCodes: ['', '', 'A', 'B', ''],
+  chains: ['H'],
+}
+
+test('residueRuns takes residue 100 alone, without 100A and 100B', () => {
+  expect(residueRuns(kabat, { start: 100, end: 100 })).toEqual([
+    { start: 1, end: 2 },
+  ])
+})
+
+test('residueRuns orders an inserted residue after its number', () => {
+  expect(residueRuns(kabat, { start: 100, end: 101 })).toEqual([
+    { start: 1, end: 5 },
+  ])
+  expect(residueRuns(kabat, { start: 98, end: 100 })).toEqual([
+    { start: 0, end: 2 },
+  ])
+})

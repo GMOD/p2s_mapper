@@ -97,3 +97,21 @@ test('a structure with no genome still pairs residues', () => {
   })
   expect(locateGenomeBase(noGenome, 212)).toBeUndefined()
 })
+
+test('a structure residue carries its insertion code when it has one', () => {
+  const inserted = {
+    ...mapping,
+    entity: {
+      ...entity,
+      authSeqIds: [101, 101, 102, 103],
+      authInsCodes: ['', 'A', '', ''],
+    },
+  }
+  expect(locateStructureResidue(inserted, 1)).toMatchObject({
+    residue: 101,
+    insertionCode: 'A',
+  })
+  expect(locateStructureResidue(inserted, 0)).not.toHaveProperty(
+    'insertionCode',
+  )
+})

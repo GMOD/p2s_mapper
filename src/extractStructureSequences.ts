@@ -33,6 +33,10 @@ export interface Entity {
    * use `seqIds` to select residues in Mol*. Absent when the model has no
    * atomic hierarchy. See `residueNumber`. */
   authSeqIds?: number[]
+  /** `pdbx_PDB_ins_code` per position, '' for none: an antibody's Kabat
+   * numbering calls three residues 100, 100A and 100B, all with auth_seq_id
+   * 100. Present only when some observed residue has one. See `residueLabel`. */
+  authInsCodes?: string[]
   /** the UniProt entry the file says this entity was predicted from; see
    * `EntityUniProtReference` */
   uniProt?: EntityUniProtReference
@@ -88,6 +92,7 @@ export interface StructureModel {
         residues?: {
           label_seq_id: Column<number>
           auth_seq_id: Column<number>
+          pdbx_PDB_ins_code?: Column<string>
         }
         residueAtomSegments?: { offsets: ArrayLike<number>; count: number }
         chainAtomSegments?: { index: ArrayLike<number> }
@@ -107,6 +112,81 @@ function authSeqIdsByEntity(model: StructureModel) {
         residue => residues.auth_seq_id.value(residue),
       )
     : undefined
+}
+
+/** Observed residues' label_seq_id -> insertion code, per entity, for the
+ * entities with any; undefined when no residue of the model has one. */
+function authInsCodesByEntity(model: StructureModel) {
+  const { residues, residueAtomSegments, chainAtomSegments, chains } =
+    model.obj?.data.atomicHierarchy ?? {}
+  const insCodes = residues?.pdbx_PDB_ins_code
+  if (
+    !residues ||
+    !insCodes ||
+    !residueAtomSegments ||
+    !chainAtomSegments ||
+    !chains
+  ) {
+    return undefined
+  }
+  let any = false
+  for (let i = 0; i < insCodes.rowCount && !any; i++) {
+    any = insCodes.value(i).trim() !== ''
+  }
+  return any
+    ? valuesByEntityAndLabelSeqId(
+        { residues, residueAtomSegments, chainAtomSegments, chains },
+        residue => insCodes.value(residue).trim(),
+      )
+    : undefined
+}
+
+function nextInsCode(code: string) {
+  return code === ''
+    ? 'A'
+    : /^[A-Y]$/.test(code)
+      ? String.fromCharCode(code.charCodeAt(0) + 1)
+      : ''
+}
+
+/**
+ * Insertion codes for every position, and the author numbers they correct.
+ * An unobserved run beside an inserted residue, whose author numbers leave it
+ * no room (100B, then two missing, then 101), goes on lettering from the
+ * residue before it (100C, 100D) where the offset fill would call it 101 and
+ * 102 twice. Any other unobserved residue has no code. Undefined codes when
+ * the entity has none.
+ */
+export function fillInsCodes(
+  seqIds: number[],
+  authSeqIds: number[],
+  observed: Map<number, string> | undefined,
+): { authSeqIds: number[]; authInsCodes?: string[] } {
+  const codes = seqIds.map(id => observed?.get(id) ?? '')
+  if (!observed || codes.every(c => c === '')) {
+    return { authSeqIds }
+  }
+  const auth = [...authSeqIds]
+  let prev: number | undefined
+  for (let i = 0; i < seqIds.length; i++) {
+    if (!observed.has(seqIds[i]!)) {
+      continue
+    }
+    const missing = prev === undefined ? 0 : i - prev - 1
+    if (
+      prev !== undefined &&
+      missing > 0 &&
+      (codes[prev] !== '' || codes[i] !== '') &&
+      auth[i]! - auth[prev]! <= missing
+    ) {
+      for (let k = prev + 1; k < i; k++) {
+        auth[k] = auth[k - 1]!
+        codes[k] = nextInsCode(codes[k - 1]!)
+      }
+    }
+    prev = i
+  }
+  return { authSeqIds: auth, authInsCodes: codes }
 }
 
 /**
@@ -141,6 +221,36 @@ export function fillAuthSeqIds(
  * SEQRES-less PDB and 1..N for everything else. */
 export function residueNumber(entity: Entity | undefined, pos: number) {
   return entity?.authSeqIds?.[pos] ?? entity?.seqIds[pos] ?? pos + 1
+}
+
+/** A residue's insertion code, '' for none; see `Entity.authInsCodes`. */
+export function residueInsertionCode(entity: Entity | undefined, pos: number) {
+  return entity?.authInsCodes?.[pos] ?? ''
+}
+
+/** What to call a residue: its number and insertion code, "100A", the way
+ * the file and Mol*'s hover write it. Plain "100" for most residues. */
+export function residueLabel(entity: Entity | undefined, pos: number) {
+  return `${residueNumber(entity, pos)}${residueInsertionCode(entity, pos)}`
+}
+
+/** The 0-based position of the residue numbered `number` with that insertion
+ * code, '' for none, so 100 finds residue 100 and not 100A; undefined when
+ * no residue carries it. */
+export function residuePosition(
+  entity: Entity | undefined,
+  number: number,
+  insertionCode = '',
+) {
+  for (let pos = 0; pos < (entity?.seq.length ?? 0); pos++) {
+    if (
+      residueNumber(entity, pos) === number &&
+      residueInsertionCode(entity, pos) === insertionCode
+    ) {
+      return pos
+    }
+  }
+  return undefined
 }
 
 function chainsByEntity(model: StructureModel) {
@@ -277,6 +387,7 @@ export function oneLetterSequence(
 export function extractEntities(model: StructureModel): Entity[] | undefined {
   const chains = chainsByEntity(model)
   const authIds = authSeqIdsByEntity(model)
+  const insCodes = authInsCodesByEntity(model)
   const canonical = canonicalSequencesByEntity(model)
   const references = uniProtReferencesByEntity(model)
   return model.obj?.data.sequence.sequences.map(s => {
@@ -287,15 +398,20 @@ export function extractEntities(model: StructureModel): Entity[] | undefined {
     )
     const ref = references.get(s.entityId)
     const uniProt = ref?.length === seq.length ? ref.reference : undefined
+    const filled = authIds
+      ? fillAuthSeqIds(seqIds, authIds.get(s.entityId))
+      : undefined
+    const { authSeqIds, authInsCodes } = filled
+      ? fillInsCodes(seqIds, filled, insCodes?.get(s.entityId))
+      : { authSeqIds: undefined, authInsCodes: undefined }
     return {
       entityId: s.entityId,
       seq,
       seqIds,
       chains: chains.get(s.entityId) ?? [],
       ...(isNucleicAcid(model, s.entityId) ? { nucleicAcid: true } : {}),
-      ...(authIds
-        ? { authSeqIds: fillAuthSeqIds(seqIds, authIds.get(s.entityId)) }
-        : {}),
+      ...(authSeqIds ? { authSeqIds } : {}),
+      ...(authInsCodes ? { authInsCodes } : {}),
       ...(uniProt ? { uniProt } : {}),
     }
   })

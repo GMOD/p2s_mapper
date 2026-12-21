@@ -1,4 +1,7 @@
-import { residueNumber } from './extractStructureSequences.ts'
+import {
+  residueInsertionCode,
+  residueNumber,
+} from './extractStructureSequences.ts'
 
 import type { CoordinateMapper } from './coordinates.ts'
 import type { Entity } from './extractStructureSequences.ts'
@@ -37,13 +40,20 @@ export function positionRuns(positions: Iterable<number>) {
  * 1002–1161), so a range across the fusion site selects the receptor on both
  * sides and not the partner between. Empty when no residue carries a number
  * in the ranges, so a typo selects nothing rather than something else.
+ *
+ * An inserted residue sorts after its number and before the next, as the file
+ * orders it: 100A falls in 99–101 and 100–101 but not in 98–100, and
+ * a range of just 100 selects residue 100 alone.
  */
 export function residueRuns(entity: Entity | undefined, ranges: ResidueRanges) {
   const list = rangeList(ranges)
   const positions: number[] = []
   for (let pos = 0; pos < (entity?.seq.length ?? 0); pos++) {
     const n = residueNumber(entity, pos)
-    if (list.some(r => n >= r.start && n <= r.end)) {
+    const inserted = residueInsertionCode(entity, pos) !== ''
+    if (
+      list.some(r => n >= r.start && (n < r.end || (n === r.end && !inserted)))
+    ) {
       positions.push(pos)
     }
   }

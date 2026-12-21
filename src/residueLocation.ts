@@ -1,5 +1,8 @@
 import { structurePos, transcriptPos } from './coordinates.ts'
-import { residueNumber } from './extractStructureSequences.ts'
+import {
+  residueInsertionCode,
+  residueNumber,
+} from './extractStructureSequences.ts'
 import { codonGenomeSpan } from './genomeSpans.ts'
 
 import type { CoordinateMapper } from './coordinates.ts'
@@ -34,6 +37,9 @@ export interface ResidueLocation {
   /** the number a paper and Mol*'s hover call it, `auth_seq_id` when the file
    * carries it; see residueNumber */
   residue?: number
+  /** the residue's insertion code, the A of "100A", when it has one; see
+   * residueLabel */
+  insertionCode?: string
   /** Mol*'s `label_seq_id`, how a selection addresses it */
   labelSeqId?: number
   /** author chain ids of the entity; a chain may leave this residue unobserved */
@@ -65,9 +71,11 @@ function transcriptFields(m: ResidueMapping, pos: number) {
 }
 
 function structureFields(entity: Entity, pos: number) {
+  const insertionCode = residueInsertionCode(entity, pos)
   return {
     position: pos,
     residue: residueNumber(entity, pos),
+    ...(insertionCode ? { insertionCode } : {}),
     labelSeqId: entity.seqIds[pos],
     chains: entity.chains,
     structureLetter: entity.seq[pos],

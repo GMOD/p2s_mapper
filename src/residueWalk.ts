@@ -10,12 +10,12 @@ export interface ResidueHierarchy {
  * The first residue with an id wins, so a homodimer's copies and a
  * micro-heterogeneous site each give one value.
  */
-export function valuesByEntityAndLabelSeqId(
+export function valuesByEntityAndLabelSeqId<T>(
   hierarchy: ResidueHierarchy,
-  valueOf: (residue: number, firstAtom: number) => number,
+  valueOf: (residue: number, firstAtom: number) => T,
 ) {
   const { residueAtomSegments, chainAtomSegments, chains, residues } = hierarchy
-  const byEntity = new Map<string, Map<number, number>>()
+  const byEntity = new Map<string, Map<number, T>>()
   for (let residue = 0; residue < residueAtomSegments.count; residue++) {
     const atom = residueAtomSegments.offsets[residue]!
     const entityId = chains.label_entity_id.value(

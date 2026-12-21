@@ -720,6 +720,9 @@ interface ResidueLocation {
   /** the number a paper and Mol*'s hover call it, `auth_seq_id` when the file
    * carries it; see residueNumber */
   residue?: number
+  /** the residue's insertion code, the A of "100A", when it has one; see
+   * residueLabel */
+  insertionCode?: string
   /** Mol*'s `label_seq_id`, how a selection addresses it */
   labelSeqId?: number
   /** author chain ids of the entity; a chain may leave this residue unobserved */
@@ -885,7 +888,7 @@ if (entity) {
 }
 ```
 
-<!-- GENERATED: extractEntities Entity EntityUniProtReference StructureModel Column extractStructureSequences entityLabel oneLetterSequence fillAuthSeqIds -->
+<!-- GENERATED: extractEntities Entity EntityUniProtReference StructureModel Column extractStructureSequences entityLabel oneLetterSequence fillAuthSeqIds fillInsCodes -->
 
 ```ts
 function extractEntities(model: StructureModel): Entity[] | undefined
@@ -908,6 +911,10 @@ interface Entity {
    * use `seqIds` to select residues in Mol*. Absent when the model has no
    * atomic hierarchy. See `residueNumber`. */
   authSeqIds?: number[]
+  /** `pdbx_PDB_ins_code` per position, '' for none: an antibody's Kabat
+   * numbering calls three residues 100, 100A and 100B, all with auth_seq_id
+   * 100. Present only when some observed residue has one. See `residueLabel`. */
+  authInsCodes?: string[]
   /** the UniProt entry the file says this entity was predicted from; see
    * `EntityUniProtReference` */
   uniProt?: EntityUniProtReference
@@ -953,6 +960,7 @@ interface StructureModel {
         residues?: {
           label_seq_id: Column<number>
           auth_seq_id: Column<number>
+          pdbx_PDB_ins_code?: Column<string>
         }
         residueAtomSegments?: {
           offsets: ArrayLike<number>
@@ -984,6 +992,12 @@ function fillAuthSeqIds(
   seqIds: number[],
   observed: Map<number, number> | undefined,
 ): number[]
+
+function fillInsCodes(
+  seqIds: number[],
+  authSeqIds: number[],
+  observed: Map<number, string> | undefined,
+): { authSeqIds: number[]; authInsCodes?: string[] }
 ```
 
 <!-- /GENERATED -->
@@ -1003,6 +1017,10 @@ function fillAuthSeqIds(
 - `fillAuthSeqIds` numbers unobserved residues by the offset of the nearest
   observed one, so the numbering continues through a disordered loop as the
   paper's does.
+- `fillInsCodes` gives every position its insertion code (`Entity.authInsCodes`)
+  for an entity whose file has any, such as an antibody in Kabat numbering. An
+  unobserved run beside an inserted residue, with no room in the numbers around
+  it, goes on lettering (100B, then 100C) rather than repeating 101.
 - `Entity.uniProt` is the UniProt entry the file names for the entity in
   ModelCIF's `ma_target_ref_db_details`, which AlphaFold DB writes into every
   model, a complex's included. It is left out when the stated span is not the
@@ -1042,7 +1060,7 @@ residueNumber(entity, 4) // 16
 residueRuns(entity, { start: 15, end: 17 }) // [{ start: 3, end: 6 }]
 ```
 
-<!-- GENERATED: labelSeqIdAt toLabelSeqIds rangeToLabelSeqIds makeLabelSeqIdIndex residueNumber -->
+<!-- GENERATED: labelSeqIdAt toLabelSeqIds rangeToLabelSeqIds makeLabelSeqIdIndex residueNumber residueLabel residueInsertionCode residuePosition -->
 
 ```ts
 function labelSeqIdAt(
@@ -1063,6 +1081,16 @@ function rangeToLabelSeqIds(
 function makeLabelSeqIdIndex(entity: Entity | undefined): Map<number, number>
 
 function residueNumber(entity: Entity | undefined, pos: number): number
+
+function residueLabel(entity: Entity | undefined, pos: number): string
+
+function residueInsertionCode(entity: Entity | undefined, pos: number): string
+
+function residuePosition(
+  entity: Entity | undefined,
+  number: number,
+  insertionCode?: string,
+): number | undefined
 ```
 
 <!-- /GENERATED -->
@@ -1072,7 +1100,9 @@ Get Mol\*'s `label_seq_id` from these functions, which read `Entity.seqIds`.
 A PDB file without SEQRES uses author numbering, with gaps at unobserved
 residues. [coordinates.md](coordinates.md) has the full rules. `residueNumber`
 and `residueRuns` are for display and for user input such as "R248"; don't pass
-their numbers to a coordinate map.
+their numbers to a coordinate map. `residueLabel` adds the insertion code, so an
+antibody's three residues numbered 100 read "100", "100A" and "100B", and
+`residuePosition(entity, 100, 'A')` finds the second.
 
 ### Residue ranges
 
@@ -1122,6 +1152,8 @@ type ResidueRanges = ResidueRange | readonly ResidueRange[]
 - `residueRuns` takes inclusive author numbers, and `transcriptRuns` inclusive
   1-based transcript residues, the numbering of a UniProt feature. Both return
   `[]` when nothing matches.
+- `residueRuns` puts an inserted residue after its number and before the next:
+  100–100 selects residue 100 alone, and 100–101 takes 100A and 100B too.
 
 ### Per-residue confidence
 

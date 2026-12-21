@@ -7,10 +7,13 @@ import {
   entityUniProtMappings,
   extractEntities,
   fillAuthSeqIds,
+  fillInsCodes,
   makeLabelSeqIdIndex,
   oneLetterSequence,
   rangeToLabelSeqIds,
+  residueLabel,
   residueNumber,
+  residuePosition,
   labelSeqIdAt,
   residueRuns,
   toLabelSeqIds,
@@ -38,7 +41,12 @@ function model(
       end: string
     }
   }[],
-  observed?: { entityId: string; labelSeqId: number; authSeqId: number }[],
+  observed?: {
+    entityId: string
+    labelSeqId: number
+    authSeqId: number
+    insCode?: string
+  }[],
 ) {
   const entityIds = entities.map(e => e.entityId)
   const withCanonical = entities.filter(e => e.canonical !== undefined)
@@ -121,6 +129,10 @@ function model(
                   auth_seq_id: {
                     rowCount: observed.length,
                     value: (row: number) => observed[row]!.authSeqId,
+                  },
+                  pdbx_PDB_ins_code: {
+                    rowCount: observed.length,
+                    value: (row: number) => observed[row]!.insCode ?? '',
                   },
                 },
                 residueAtomSegments: {
@@ -412,4 +424,90 @@ test('entityUniProtMappings places a fragment model by the UniProt residue it st
       structEnd: 3,
     },
   ])
+})
+
+// an antibody heavy chain in Kabat numbering: three residues called 100, 100A
+// and 100B, then 101, with 100C left unobserved
+function kabatEntity() {
+  return extractEntities(
+    model(
+      [
+        { entityId: '1', seq: 'GYCDYW', seqIds: [1, 2, 3, 4, 5, 6] },
+        { entityId: '2', seq: 'ELK', seqIds: [1, 2, 3] },
+      ],
+      [
+        { entityId: '1', labelSeqId: 1, authSeqId: 99 },
+        { entityId: '1', labelSeqId: 2, authSeqId: 100 },
+        { entityId: '1', labelSeqId: 3, authSeqId: 100, insCode: 'A' },
+        { entityId: '1', labelSeqId: 4, authSeqId: 100, insCode: 'B' },
+        { entityId: '1', labelSeqId: 6, authSeqId: 101 },
+        { entityId: '2', labelSeqId: 1, authSeqId: 1 },
+        { entityId: '2', labelSeqId: 2, authSeqId: 2 },
+        { entityId: '2', labelSeqId: 3, authSeqId: 3 },
+      ],
+    ),
+  )!
+}
+
+test('extractEntities keeps insertion codes, only for an entity that has them', () => {
+  const [heavy, other] = kabatEntity()
+  expect(heavy!.authInsCodes).toEqual(['', '', 'A', 'B', 'C', ''])
+  expect(heavy!.authSeqIds).toEqual([99, 100, 100, 100, 100, 101])
+  expect(other!.authInsCodes).toBeUndefined()
+  expect([0, 1, 2, 3, 4, 5].map(pos => residueLabel(heavy, pos))).toEqual([
+    '99',
+    '100',
+    '100A',
+    '100B',
+    '100C',
+    '101',
+  ])
+  expect(residueLabel(other, 0)).toBe('1')
+})
+
+test('extractEntities leaves out insertion codes when no residue has one', () => {
+  const [entity] = extractEntities(
+    model(
+      [{ entityId: '1', seq: 'SSS', seqIds: [1, 2, 3] }],
+      [
+        { entityId: '1', labelSeqId: 1, authSeqId: 10, insCode: ' ' },
+        { entityId: '1', labelSeqId: 2, authSeqId: 11 },
+      ],
+    ),
+  )!
+  expect(entity).not.toHaveProperty('authInsCodes')
+})
+
+test('residuePosition tells residue 100 from 100A', () => {
+  const [heavy] = kabatEntity()
+  expect(residuePosition(heavy, 100)).toBe(1)
+  expect(residuePosition(heavy, 100, 'A')).toBe(2)
+  expect(residuePosition(heavy, 100, 'C')).toBe(4)
+  expect(residuePosition(heavy, 100, 'D')).toBeUndefined()
+  expect(residuePosition(heavy, 101)).toBe(5)
+})
+
+test('fillInsCodes numbers an unobserved run by offset where the numbers leave room', () => {
+  // 100A, then two missing, then 103: the gap holds 101 and 102
+  const seqIds = [1, 2, 3, 4]
+  const observed = new Map([
+    [1, 'A'],
+    [4, ''],
+  ])
+  expect(fillInsCodes(seqIds, [100, 101, 102, 103], observed)).toEqual({
+    authSeqIds: [100, 101, 102, 103],
+    authInsCodes: ['A', '', '', ''],
+  })
+})
+
+test('fillInsCodes letters a missing residue before an inserted one', () => {
+  // 100, one missing, then 100B: the missing one is 100A
+  const observed = new Map([
+    [1, ''],
+    [3, 'B'],
+  ])
+  expect(fillInsCodes([1, 2, 3], [100, 101, 100], observed)).toEqual({
+    authSeqIds: [100, 100, 100],
+    authInsCodes: ['', 'A', 'B'],
+  })
 })
