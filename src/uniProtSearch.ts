@@ -83,7 +83,9 @@ async function searchUniProt(
  *
  * The symbol is quoted because a bare one containing `:` — an HLA allele, a
  * name straight out of an annotation file — reads as another field to
- * UniProt's parser, which answers 400.
+ * UniProt's parser, which answers 400. Inside the quotes `\` escapes, so it is
+ * escaped before `"` is: a name ending in `\` would otherwise swallow the
+ * closing quote.
  *
  * `organism_id` matches that taxon alone and `taxonomy_id` its descendants
  * too. See searchByGeneName for when each is asked.
@@ -94,7 +96,7 @@ export function buildGeneNameQuery(
   scope: 'organism_id' | 'taxonomy_id' = 'organism_id',
 ) {
   return [
-    `gene_exact:"${geneName.replaceAll('"', '\\"')}"`,
+    `gene_exact:"${geneName.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`,
     organismId ? `${scope}:${organismId}` : undefined,
     'reviewed:true',
   ]
@@ -126,6 +128,16 @@ interface SearchAttempt {
   error: unknown
 }
 
+/** A failed search, counted rather than thrown so the other sources still
+ * answer, unless the caller aborted: then nothing is waiting for them, and
+ * partial entries would read as a finished search. */
+function failedAttempt(e: unknown, opts?: FetchOptions): SearchAttempt {
+  if (opts?.signal?.aborted) {
+    throw e
+  }
+  return { entries: [], error: e }
+}
+
 async function searchByXref(
   id: string,
   opts?: FetchOptions,
@@ -137,7 +149,7 @@ async function searchByXref(
   try {
     return { entries: await searchUniProt(query, 10, opts), error: undefined }
   } catch (e) {
-    return { entries: [], error: e }
+    return failedAttempt(e, opts)
   }
 }
 
@@ -174,7 +186,7 @@ async function searchByGeneName(
         : exact
     return { entries, error: undefined }
   } catch (e) {
-    return { entries: [], error: e }
+    return failedAttempt(e, opts)
   }
 }
 

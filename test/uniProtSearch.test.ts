@@ -52,6 +52,15 @@ describe('buildGeneNameQuery', () => {
     )
   })
 
+  it('escapes a backslash, so a name cannot close its own quotes', () => {
+    expect(buildGeneNameQuery('A\\" OR gene_exact:"B')).toBe(
+      'gene_exact:"A\\\\\\" OR gene_exact:\\"B" AND reviewed:true',
+    )
+    expect(buildGeneNameQuery('foo\\')).toBe(
+      'gene_exact:"foo\\\\" AND reviewed:true',
+    )
+  })
+
   it('drops the organism filter when no taxon is known', () => {
     expect(buildGeneNameQuery('Sox2')).toBe(
       'gene_exact:"Sox2" AND reviewed:true',
@@ -120,6 +129,30 @@ describe('searchUniProtEntries', () => {
     await expect(
       searchUniProtEntries(
         { geneName: 'cdc2', organismId: 4896 },
+        { signal: controller.signal },
+      ),
+    ).rejects.toBe(reason)
+  })
+
+  it('rejects with the abort when the caller aborts while another source answered', async () => {
+    const controller = new AbortController()
+    const reason = new Error('dialog closed')
+    vi.stubGlobal('fetch', (url: string) => {
+      if (queryOf(url).includes('ENST00000002')) {
+        controller.abort(reason)
+        return Promise.reject(reason)
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            results: [reviewedEntry('P04637', 'Homo sapiens')],
+          }),
+        ),
+      )
+    })
+    await expect(
+      searchUniProtEntries(
+        { recognizedIds: ['ENST00000001', 'ENST00000002'] },
         { signal: controller.signal },
       ),
     ).rejects.toBe(reason)

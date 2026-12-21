@@ -3,21 +3,40 @@
 // keyword, the regex (Ensembl patterns cover human ENS, mouse ENSMUS, zebrafish
 // ENSDAR, etc.), and a human-readable label. Recognition, label rendering, and
 // xref-query building all derive from this list, so a new ID type is one entry.
+// Each pattern is anchored at both ends, a version allowed: the id goes into
+// the query unquoted, so trailing text would read as query syntax
+// (`ENSG… OR reviewed:false`).
 export type DbType = 'ensembl' | 'refseq' | 'ccds' | 'hgnc' | 'geneid'
 
 const DB_ID_PATTERNS: { db: DbType; pattern: RegExp; label: string }[] = [
-  { db: 'ensembl', pattern: /^ENS[A-Z]*G\d+/i, label: 'Ensembl gene' },
-  { db: 'ensembl', pattern: /^ENS[A-Z]*T\d+/i, label: 'Ensembl transcript' },
-  { db: 'ensembl', pattern: /^ENS[A-Z]*P\d+/i, label: 'Ensembl protein' },
-  { db: 'refseq', pattern: /^[NX]M_\d+/i, label: 'RefSeq mRNA' },
-  { db: 'refseq', pattern: /^[NX]R_\d+/i, label: 'RefSeq ncRNA' },
+  {
+    db: 'ensembl',
+    pattern: /^ENS[A-Z]*G\d+(?:\.\d+)?$/i,
+    label: 'Ensembl gene',
+  },
+  {
+    db: 'ensembl',
+    pattern: /^ENS[A-Z]*T\d+(?:\.\d+)?$/i,
+    label: 'Ensembl transcript',
+  },
+  {
+    db: 'ensembl',
+    pattern: /^ENS[A-Z]*P\d+(?:\.\d+)?$/i,
+    label: 'Ensembl protein',
+  },
+  { db: 'refseq', pattern: /^[NX]M_\d+(?:\.\d+)?$/i, label: 'RefSeq mRNA' },
+  { db: 'refseq', pattern: /^[NX]R_\d+(?:\.\d+)?$/i, label: 'RefSeq ncRNA' },
   // YP_ and AP_ are the proteins of organelle, viral and prokaryotic genomes.
   // WP_ is left out on purpose: it names one sequence shared by every strain
   // and species that encodes it, so its cross-references are a list of
   // organisms rather than an entry (E. coli's WP_000135199 has six reviewed).
-  { db: 'refseq', pattern: /^[NXYA]P_\d+/i, label: 'RefSeq protein' },
-  { db: 'ccds', pattern: /^CCDS\d+/i, label: 'CCDS' },
-  { db: 'hgnc', pattern: /^HGNC:\d+/i, label: 'HGNC' },
+  {
+    db: 'refseq',
+    pattern: /^[NXYA]P_\d+(?:\.\d+)?$/i,
+    label: 'RefSeq protein',
+  },
+  { db: 'ccds', pattern: /^CCDS\d+(?:\.\d+)?$/i, label: 'CCDS' },
+  { db: 'hgnc', pattern: /^HGNC:\d+$/i, label: 'HGNC' },
   // NCBI's GFFs carry `Dbxref=GeneID:7157`, and UniProt keeps the GeneID
   // cross-reference for every organism NCBI annotates, where a symbol search
   // needs a taxon and misses a TrEMBL-only gene.

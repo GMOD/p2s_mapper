@@ -26,3 +26,20 @@ describe('RefSeq protein accessions', () => {
     expect(isRecognizedDatabaseId('WP_000135199')).toBe(false)
   })
 })
+
+describe('the whole id', () => {
+  // the id goes into the query unquoted
+  it('rejects trailing text, which would read as query syntax', () => {
+    expect(
+      buildUniProtXrefQuery('ENSG00000141510 OR reviewed:false'),
+    ).toBeUndefined()
+    expect(isRecognizedDatabaseId('NM_000546abc')).toBe(false)
+    expect(isRecognizedDatabaseId('HGNC:11998x')).toBe(false)
+  })
+
+  it('accepts a versioned id', () => {
+    expect(isRecognizedDatabaseId('ENST00000269305.8')).toBe(true)
+    expect(isRecognizedDatabaseId('NM_000546.6')).toBe(true)
+    expect(isRecognizedDatabaseId('CCDS11118.1')).toBe(true)
+  })
+})
