@@ -150,15 +150,15 @@ export function foldseekLengthProblem(text: string) {
     : undefined
 }
 
-function isAlignmentRows(value: unknown): value is FoldseekAlignment[][] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      row =>
-        Array.isArray(row) &&
-        row.every(hit => isRecord(hit) && typeof hit.target === 'string'),
-    )
-  )
+const isAlignment = (hit: unknown): hit is FoldseekAlignment =>
+  isRecord(hit) && typeof hit.target === 'string'
+
+/** Each query's alignments, a hit without a target left out rather than
+ * costing the database every other hit. */
+function alignmentRows(value: unknown): FoldseekAlignment[][] | undefined {
+  return Array.isArray(value)
+    ? value.map(row => (Array.isArray(row) ? row.filter(isAlignment) : []))
+    : undefined
 }
 
 /**
@@ -186,9 +186,7 @@ export function parseFoldseekResponse(body: unknown): FoldseekResult {
       }
       return {
         db: result.db,
-        alignments: isAlignmentRows(result.alignments)
-          ? result.alignments
-          : undefined,
+        alignments: alignmentRows(result.alignments),
       }
     }),
   }
@@ -260,7 +258,9 @@ const form = (headers: HeadersInit | undefined) =>
 /**
  * The 3Di string of a sequence, from 3di.foldseek.com. `text` may be FASTA; the
  * returned `aaSequence` is what was sent, cleaned. Throws before any request
- * on a sequence over `FOLDSEEK_MAX_RESIDUES`.
+ * on a sequence over `FOLDSEEK_MAX_RESIDUES` or with no standard residue, and
+ * after it on an answer that is not one 3Di state per residue, such as an
+ * error page served as a 200, which the search would otherwise be sent.
  */
 export async function predict3Di(text: string, opts?: FetchOptions) {
   const problem = foldseekLengthProblem(text)
@@ -268,6 +268,11 @@ export async function predict3Di(text: string, opts?: FetchOptions) {
     throw new Error(problem)
   }
   const aaSequence = cleanFoldseekSequence(text)
+  if (aaSequence === '') {
+    throw new Error(
+      'Foldseek needs at least one of the twenty standard amino acids, and this sequence has none',
+    )
+  }
   const response = await myfetch(
     `https://3di.foldseek.com/predict/${encodeURIComponent(aaSequence)}`,
     opts,
@@ -276,6 +281,14 @@ export async function predict3Di(text: string, opts?: FetchOptions) {
     .replace(/^["'/\s]+/, '')
     .replace(/["'/\s]+$/, '')
     .trim()
+  if (
+    !/^[A-Za-z]+$/.test(di3Sequence) ||
+    di3Sequence.length !== aaSequence.length
+  ) {
+    throw new Error(
+      `Foldseek's 3Di predictor answered with ${di3Sequence.length} characters for ${aaSequence.length} residues: ${di3Sequence.slice(0, 100)}`,
+    )
+  }
   return { aaSequence, di3Sequence }
 }
 

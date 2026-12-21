@@ -2176,7 +2176,9 @@ const DEFAULT_FOLDSEEK_DATABASES: FoldseekDatabaseId[]
   their queue, about 8 s for a protein of 140 residues, so offer a search as an
   explicit action.
 - `predict3Di` accepts FASTA, cleans it, and throws before any request on a
-  sequence over 1,200 residues. The limit counts the cleaned residues.
+  sequence over 1,200 residues or with no standard residue. The limit counts the
+  cleaned residues. It also throws on an answer that is not one 3Di state per
+  residue, such as an error page served as a 200.
 - `submitFoldseekSearch` reports a refusal. The server answers a rate limit or
   maintenance as a 200 with no ticket id, which would otherwise be polled.
 - `waitForFoldseekResults` throws on a failed search, on a ticket whose status

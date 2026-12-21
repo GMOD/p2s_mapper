@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import {
   caCoordsToPdb,
+  hasValidCaCoords,
   getAlphaFoldStructureUrl,
   getPdbStructureUrl,
   isBinaryStructureUrl,
@@ -68,4 +69,12 @@ test('content sniffing reads PDB records as pdb', () => {
 test('caCoordsToPdb output is detected as pdb', () => {
   const pdb = caCoordsToPdb('1,2,3,4,5,6', 'MK', 'A', 'hit')
   expect(structureFormatFromContent(pdb)).toBe('pdb')
+})
+
+test('a CA trace needs numeric coordinates, and reads a lowercase sequence', () => {
+  expect(hasValidCaCoords({ tCa: '1,2,3', tSeq: 'M' })).toBe(true)
+  expect(hasValidCaCoords({ tCa: 'a,b,c', tSeq: 'M' })).toBe(false)
+  expect(hasValidCaCoords({ tCa: '1,,3', tSeq: 'M' })).toBe(false)
+  expect(hasValidCaCoords({ tCa: '1,2', tSeq: 'M' })).toBe(false)
+  expect(caCoordsToPdb('1,2,3', 'm')).toContain(' MET A   1')
 })

@@ -149,6 +149,15 @@ describe('parseFoldseekResult', () => {
     )
   })
 
+  it('drops a hit without a target, not its database', () => {
+    const [result] = parseFoldseekResponse({
+      results: [
+        { db: 'pdb100', alignments: [[hit({ db: 'pdb100' }), { prob: 1 }]] },
+      ],
+    }).results
+    expect(result?.alignments?.[0]).toHaveLength(1)
+  })
+
   it('throws on a body with no list of databases', () => {
     expect(() => parseFoldseekResult({})).toThrow('no list of databases')
   })
@@ -205,7 +214,7 @@ describe('searchFoldseek', () => {
       Promise.resolve(
         new Response(
           input.includes('3di.')
-            ? '"DD"'
+            ? '"DDDDD"'
             : JSON.stringify({ status: 'RATELIMIT' }),
         ),
       )) as typeof globalThis.fetch
@@ -279,11 +288,29 @@ describe('the steps on their own', () => {
 
   it('returns the cleaned sequence and its 3Di string without the quotes', async () => {
     const fetch = (() =>
-      Promise.resolve(new Response('"DDPVV"\n'))) as typeof globalThis.fetch
+      Promise.resolve(new Response('"DP"\n'))) as typeof globalThis.fetch
     expect(await predict3Di('>h\nmk', { fetch })).toEqual({
       aaSequence: 'MK',
-      di3Sequence: 'DDPVV',
+      di3Sequence: 'DP',
     })
+  })
+
+  it('refuses a sequence with no standard residue before any request', async () => {
+    const fetch = (() => {
+      throw new Error('no request expected')
+    }) as unknown as typeof globalThis.fetch
+    await expect(predict3Di('XXX*', { fetch })).rejects.toThrow('has none')
+  })
+
+  it('refuses an answer that is not one 3Di state per residue', async () => {
+    const answer = (body: string) =>
+      (() => Promise.resolve(new Response(body))) as typeof globalThis.fetch
+    await expect(predict3Di('MKV', { fetch: answer('"DD"') })).rejects.toThrow(
+      '2 characters for 3 residues',
+    )
+    await expect(
+      predict3Di('MKV', { fetch: answer('<h1>Oops</h1>') }),
+    ).rejects.toThrow('3Di predictor answered')
   })
 
   it('reports a refusal without a ticket id, and returns an accepted ticket', async () => {
@@ -367,7 +394,7 @@ describe('the steps on their own', () => {
       return Promise.resolve(
         new Response(
           input.includes('3di.')
-            ? '"DD"'
+            ? '"DDDDD"'
             : input.endsWith('/api/ticket')
               ? JSON.stringify({ id: 'T1', status: 'PENDING' })
               : input.endsWith('/api/tickets')

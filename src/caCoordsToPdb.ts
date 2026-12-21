@@ -44,7 +44,7 @@ export function caCoordsToPdb(
   lines.push('REMARK   1 Generated from Foldseek Cα coordinates')
   for (let i = 0; i + 2 < coords.length; i += 3) {
     const resNum = i / 3 + 1
-    const resName = AA_3LETTER[tSeq[resNum - 1] ?? 'X'] ?? 'UNK'
+    const resName = AA_3LETTER[tSeq[resNum - 1]?.toUpperCase() ?? 'X'] ?? 'UNK'
     // columns: 7-11 serial, 13-16 name, 18-20 resName, 22 chainID,
     // 23-26 resSeq, 31-54 x y z, 55-60 occupancy, 61-66 tempFactor, 77-78 element
     lines.push(
@@ -75,6 +75,12 @@ export function hasValidCaCoords<T extends { tCa?: string; tSeq?: string }>(
   hit: T,
 ): hit is T & { tCa: string; tSeq: string } {
   const { tCa, tSeq } = hit
-  // Need at least 3 coordinates (x,y,z for one residue) and a sequence
-  return !!tCa && !!tSeq && tCa.split(',').length >= 3
+  // at least one residue's x,y,z, every one a number, and a sequence; a
+  // non-numeric coordinate would be written as NaN
+  const coords = tCa?.split(',') ?? []
+  return (
+    !!tSeq &&
+    coords.length >= 3 &&
+    coords.every(c => c.trim() !== '' && Number.isFinite(Number(c)))
+  )
 }
