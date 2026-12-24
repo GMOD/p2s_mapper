@@ -1,0 +1,99 @@
+data_5IK3
+#
+loop_
+_entity.id
+_entity.type
+1 polymer
+#
+_entity_poly.entity_id 1
+_entity_poly.type "polypeptide(L)"
+#
+loop_
+_entity_poly_seq.entity_id
+_entity_poly_seq.num
+_entity_poly_seq.mon_id
+_entity_poly_seq.hetero
+1 99  THR n
+1 100 THR n
+1 101 GLY n
+1 102 GLU n
+1 103 PRO n
+1 104 LEU n
+1 105 VAL n
+1 106 ASN n
+1 107 HIS n
+1 108 ILE n
+1 109 THR n
+1 110 ILE n
+#
+loop_
+_pdbx_poly_seq_scheme.asym_id
+_pdbx_poly_seq_scheme.entity_id
+_pdbx_poly_seq_scheme.seq_id
+_pdbx_poly_seq_scheme.mon_id
+_pdbx_poly_seq_scheme.pdb_seq_num
+_pdbx_poly_seq_scheme.auth_seq_num
+_pdbx_poly_seq_scheme.pdb_strand_id
+_pdbx_poly_seq_scheme.pdb_ins_code
+A 1 99  THR 105 105 A .
+A 1 100 THR 106 106 A .
+A 1 101 GLY 107 107 A .
+A 1 102 GLU 107 ?   A A
+A 1 103 PRO 107 ?   A B
+A 1 104 LEU 107 ?   A C
+A 1 105 VAL 107 ?   A D
+A 1 106 ASN 107 ?   A E
+A 1 107 HIS 112 112 A A
+A 1 108 ILE 112 112 A .
+A 1 109 THR 113 113 A .
+A 1 110 ILE 114 114 A .
+C 1 99  THR 105 105 C .
+C 1 100 THR 106 106 C .
+C 1 101 GLY 107 107 C .
+C 1 102 GLU 108 108 C .
+C 1 103 PRO 109 109 C .
+C 1 104 LEU 110 110 C .
+C 1 105 VAL 111 111 C .
+C 1 106 ASN 111 111 C A
+C 1 107 HIS 112 112 C A
+C 1 108 ILE 112 112 C .
+C 1 109 THR 113 113 C .
+C 1 110 ILE 114 114 C .
+#
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.pdbx_PDB_ins_code
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM 752  C CA . THR A 1 99  ? -23.863 14.844 23.657 105 A 1
+ATOM 759  C CA . THR A 1 100 ? -24.321 18.523 22.908 106 A 1
+ATOM 766  C CA . GLY A 1 101 ? -24.762 20.698 19.845 107 A 1
+ATOM 770  C CA . HIS A 1 107 A -30.447 25.248 21.721 112 A 1
+ATOM 780  C CA . ILE A 1 108 ? -31.892 23.287 18.790 112 A 1
+ATOM 788  C CA . THR A 1 109 ? -31.197 19.619 19.205 113 A 1
+ATOM 795  C CA . ILE A 1 110 ? -28.715 18.688 16.503 114 A 1
+ATOM 4091 C CA . THR C 1 99  ? 0.857   14.797 27.070 105 C 1
+ATOM 4098 C CA . THR C 1 100 ? 1.392   11.310 25.672 106 C 1
+ATOM 4105 C CA . GLY C 1 101 ? 2.209   9.489  22.466 107 C 1
+ATOM 4109 C CA . GLU C 1 102 ? 1.674   6.112  20.855 108 C 1
+ATOM 4118 C CA . PRO C 1 103 ? 3.552   3.242  22.517 109 C 1
+ATOM 4125 C CA . LEU C 1 104 ? 6.611   2.695  20.383 110 C 1
+ATOM 4133 C CA . VAL C 1 105 ? 9.321   0.059  20.420 111 C 1
+ATOM 4140 C CA . ASN C 1 106 A 11.938  0.677  23.143 111 C 1
+ATOM 4148 C CA . HIS C 1 107 A 9.604   3.222  24.766 112 C 1
+ATOM 4158 C CA . ILE C 1 108 ? 10.538  6.018  22.410 112 C 1
+ATOM 4166 C CA . THR C 1 109 ? 8.640   9.193  23.460 113 C 1
+ATOM 4173 C CA . ILE C 1 110 ? 7.003   11.197 20.645 114 C 1
+#

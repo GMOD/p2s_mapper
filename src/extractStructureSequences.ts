@@ -35,7 +35,7 @@ export interface Entity {
   authSeqIds?: number[]
   /** `pdbx_PDB_ins_code` per position, '' for none: an antibody's Kabat
    * numbering calls three residues 100, 100A and 100B, all with auth_seq_id
-   * 100. Present only when some observed residue has one. See `residueLabel`. */
+   * 100. Present only when some residue has one. See `residueLabel`. */
   authInsCodes?: string[]
   /** the UniProt entry the file says this entity was predicted from; see
    * `EntityUniProtReference` */
@@ -101,42 +101,30 @@ export interface StructureModel {
   }
 }
 
-/** Observed residues' label_seq_id -> auth_seq_id, per entity. The first chain
- * carrying an entity wins, so a homodimer's copies agree. */
-function authSeqIdsByEntity(model: StructureModel) {
+/** What the author calls a residue: 100 and A for "100A", no code for "100" */
+interface AuthorNumber {
+  number: number
+  insCode: string
+}
+
+interface ObservedResidue extends AuthorNumber {
+  /** author id of the chain the number was read from */
+  chain: string
+}
+
+/** Each entity's observed residues by label_seq_id. The first chain carrying a
+ * residue wins, so a homodimer's copies agree. */
+function observedResiduesByEntity(model: StructureModel) {
   const { residues, residueAtomSegments, chainAtomSegments, chains } =
     model.obj?.data.atomicHierarchy ?? {}
   return residues && residueAtomSegments && chainAtomSegments && chains
-    ? valuesByEntityAndLabelSeqId(
+    ? valuesByEntityAndLabelSeqId<ObservedResidue>(
         { residues, residueAtomSegments, chainAtomSegments, chains },
-        residue => residues.auth_seq_id.value(residue),
-      )
-    : undefined
-}
-
-/** Observed residues' label_seq_id -> insertion code, per entity, for the
- * entities with any; undefined when no residue of the model has one. */
-function authInsCodesByEntity(model: StructureModel) {
-  const { residues, residueAtomSegments, chainAtomSegments, chains } =
-    model.obj?.data.atomicHierarchy ?? {}
-  const insCodes = residues?.pdbx_PDB_ins_code
-  if (
-    !residues ||
-    !insCodes ||
-    !residueAtomSegments ||
-    !chainAtomSegments ||
-    !chains
-  ) {
-    return undefined
-  }
-  let any = false
-  for (let i = 0; i < insCodes.rowCount && !any; i++) {
-    any = insCodes.value(i).trim() !== ''
-  }
-  return any
-    ? valuesByEntityAndLabelSeqId(
-        { residues, residueAtomSegments, chainAtomSegments, chains },
-        residue => insCodes.value(residue).trim(),
+        (residue, atom) => ({
+          number: residues.auth_seq_id.value(residue),
+          insCode: residues.pdbx_PDB_ins_code?.value(residue).trim() ?? '',
+          chain: chains.auth_asym_id.value(chainAtomSegments.index[atom]!),
+        }),
       )
     : undefined
 }
@@ -364,6 +352,159 @@ function canonicalSequencesByEntity(model: StructureModel) {
   return byEntity
 }
 
+/** One chain's author numbers by label_seq_id, read when first asked for */
+type ChainNumbers = () => Map<number, AuthorNumber>
+
+/**
+ * The author number the file states for every residue of every chain, observed
+ * or not, by entity and author chain id. RCSB writes the category into each
+ * entry; a PDB file has none, and other programs may leave it out. A row with
+ * no number is skipped.
+ */
+function depositedNumbersByEntity(model: StructureModel) {
+  const scheme = mmcifSource(model)?.frame?.categories.pdbx_poly_seq_scheme
+  const entityIds = scheme?.getField('entity_id')
+  const chainIds = scheme?.getField('pdb_strand_id')
+  const seqIds = scheme?.getField('seq_id')
+  const numbers = scheme?.getField('pdb_seq_num')
+  const insCodes = scheme?.getField('pdb_ins_code')
+  const byEntity = new Map<string, Map<string, ChainNumbers>>()
+  if (!scheme || !entityIds || !chainIds || !seqIds || !numbers) {
+    return byEntity
+  }
+  const readRows = (rows: number[]) => {
+    const chain = new Map<number, AuthorNumber>()
+    for (const row of rows) {
+      const number = numbers.str(row)
+      if (/^-?\d+$/.test(number)) {
+        chain.set(Number(seqIds.str(row)), {
+          number: Number(number),
+          insCode: insCodes?.str(row) ?? '',
+        })
+      }
+    }
+    return chain
+  }
+  const rowsByEntity = new Map<string, Map<string, number[]>>()
+  for (let row = 0; row < scheme.rowCount; row++) {
+    const entityId = entityIds.str(row)
+    const chainId = chainIds.str(row)
+    const chains = rowsByEntity.get(entityId) ?? new Map<string, number[]>()
+    rowsByEntity.set(entityId, chains)
+    const rows = chains.get(chainId)
+    if (rows) {
+      rows.push(row)
+    } else {
+      chains.set(chainId, [row])
+    }
+  }
+  // a capsid has a thousand copies of a chain, and the first usually serves
+  for (const [entityId, chains] of rowsByEntity) {
+    byEntity.set(
+      entityId,
+      new Map(
+        Array.from(chains, ([chainId, rows]) => {
+          let chain: Map<number, AuthorNumber> | undefined
+          return [chainId, () => (chain ??= readRows(rows))] as const
+        }),
+      ),
+    )
+  }
+  return byEntity
+}
+
+/**
+ * The chain to number an unobserved run from. Copies of an entity can be
+ * numbered differently (5IK3's chain A has 107A to 107E where chain C has 108
+ * to 111A), so it has to give the observed residues on both sides of the run
+ * the numbers they already have: the chain the one before was read from, then
+ * the one after's, then any copy.
+ *
+ * Undefined when no chain does and states a number for the whole run, as where
+ * the two sides were read from copies that disagree, or in a file whose atoms
+ * were renumbered and whose scheme was not. A chain that fits one side only
+ * could repeat the number of the residue on the other.
+ */
+function chainForRun(
+  run: number[],
+  sides: (ObservedResidue & { seqId: number })[],
+  chains: Map<string, ChainNumbers>,
+) {
+  const candidates = [
+    ...sides.map(side => chains.get(side.chain)),
+    ...chains.values(),
+  ].filter(chain => chain !== undefined)
+  const fits = (chain: ChainNumbers, side: (typeof sides)[number]) => {
+    const stated = chain().get(side.seqId)
+    return stated?.number === side.number && stated.insCode === side.insCode
+  }
+  const complete = (chain: ChainNumbers) => run.every(id => chain().has(id))
+  return candidates.find(c => sides.every(side => fits(c, side)) && complete(c))
+}
+
+/**
+ * Author numbering for every position of an entity. An observed residue has the
+ * number on its atoms. An unobserved one has the number the file states for it,
+ * which depositors choose either way: 1A3B letters the loop missing after 147
+ * 147A to 147F, and 2BVX numbers the one missing after 148 as 149 to 149D.
+ * Where the file does not say, fillAuthSeqIds and fillInsCodes infer it.
+ */
+function authorNumbers(
+  seqIds: number[],
+  observed: Map<number, ObservedResidue> | undefined,
+  chains: Map<string, ChainNumbers> | undefined,
+) {
+  const inferred = fillInsCodes(
+    seqIds,
+    fillAuthSeqIds(
+      seqIds,
+      mapValues(observed, r => r.number),
+    ),
+    mapValues(observed, r => r.insCode),
+  )
+  if (!chains) {
+    return inferred
+  }
+  const authSeqIds = [...inferred.authSeqIds]
+  const authInsCodes = inferred.authInsCodes ?? seqIds.map(() => '')
+  const sideAt = (pos: number) => {
+    const seqId = seqIds[pos]
+    const residue = seqId === undefined ? undefined : observed?.get(seqId)
+    return residue ? [{ ...residue, seqId: seqId! }] : []
+  }
+  let start = 0
+  while (start < seqIds.length) {
+    let end = start
+    while (end < seqIds.length && !observed?.has(seqIds[end]!)) {
+      end++
+    }
+    if (end > start) {
+      const run = seqIds.slice(start, end)
+      const sides = [...sideAt(start - 1), ...sideAt(end)]
+      const chain = chainForRun(run, sides, chains)
+      if (chain) {
+        for (const [i, id] of run.entries()) {
+          const { number, insCode } = chain().get(id)!
+          authSeqIds[start + i] = number
+          authInsCodes[start + i] = insCode
+        }
+      }
+    }
+    start = end + 1
+  }
+  return {
+    authSeqIds,
+    ...(authInsCodes.some(c => c !== '') ? { authInsCodes } : {}),
+  }
+}
+
+function mapValues<T, U>(
+  map: Map<number, T> | undefined,
+  valueOf: (value: T) => U,
+) {
+  return map && new Map(Array.from(map, ([k, v]) => [k, valueOf(v)] as const))
+}
+
 /**
  * One letter per position, so `seq[pos]` and `seqIds[pos]` name the same
  * residue. Molstar's `label` column is not that: it spells a residue with no
@@ -386,8 +527,8 @@ export function oneLetterSequence(
 
 export function extractEntities(model: StructureModel): Entity[] | undefined {
   const chains = chainsByEntity(model)
-  const authIds = authSeqIdsByEntity(model)
-  const insCodes = authInsCodesByEntity(model)
+  const observed = observedResiduesByEntity(model)
+  const deposited = depositedNumbersByEntity(model)
   const canonical = canonicalSequencesByEntity(model)
   const references = uniProtReferencesByEntity(model)
   return model.obj?.data.sequence.sequences.map(s => {
@@ -398,20 +539,19 @@ export function extractEntities(model: StructureModel): Entity[] | undefined {
     )
     const ref = references.get(s.entityId)
     const uniProt = ref?.length === seq.length ? ref.reference : undefined
-    const filled = authIds
-      ? fillAuthSeqIds(seqIds, authIds.get(s.entityId))
-      : undefined
-    const { authSeqIds, authInsCodes } = filled
-      ? fillInsCodes(seqIds, filled, insCodes?.get(s.entityId))
-      : { authSeqIds: undefined, authInsCodes: undefined }
     return {
       entityId: s.entityId,
       seq,
       seqIds,
       chains: chains.get(s.entityId) ?? [],
       ...(isNucleicAcid(model, s.entityId) ? { nucleicAcid: true } : {}),
-      ...(authSeqIds ? { authSeqIds } : {}),
-      ...(authInsCodes ? { authInsCodes } : {}),
+      ...(observed
+        ? authorNumbers(
+            seqIds,
+            observed.get(s.entityId),
+            deposited.get(s.entityId),
+          )
+        : {}),
       ...(uniProt ? { uniProt } : {}),
     }
   })

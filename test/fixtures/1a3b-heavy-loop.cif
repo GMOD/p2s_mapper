@@ -1,0 +1,80 @@
+data_1A3B
+#
+loop_
+_entity.id
+_entity.type
+2 polymer
+#
+_entity_poly.entity_id 2
+_entity_poly.type "polypeptide(L)"
+#
+loop_
+_entity_poly_seq.entity_id
+_entity_poly_seq.num
+_entity_poly_seq.mon_id
+_entity_poly_seq.hetero
+2 144 LEU n
+2 145 LYS n
+2 146 GLU n
+2 147 THR n
+2 148 TRP n
+2 149 THR n
+2 150 ALA n
+2 151 ASN n
+2 152 VAL n
+2 153 GLY n
+2 154 LYS n
+2 155 GLY n
+2 156 GLN n
+2 157 PRO n
+#
+loop_
+_pdbx_poly_seq_scheme.asym_id
+_pdbx_poly_seq_scheme.entity_id
+_pdbx_poly_seq_scheme.seq_id
+_pdbx_poly_seq_scheme.mon_id
+_pdbx_poly_seq_scheme.pdb_seq_num
+_pdbx_poly_seq_scheme.auth_seq_num
+_pdbx_poly_seq_scheme.pdb_strand_id
+_pdbx_poly_seq_scheme.pdb_ins_code
+B 2 144 LEU 144 144 H .
+B 2 145 LYS 145 145 H .
+B 2 146 GLU 146 146 H .
+B 2 147 THR 147 147 H .
+B 2 148 TRP 147 ?   H A
+B 2 149 THR 147 ?   H B
+B 2 150 ALA 147 ?   H C
+B 2 151 ASN 147 ?   H D
+B 2 152 VAL 147 ?   H E
+B 2 153 GLY 147 ?   H F
+B 2 154 LYS 149 149 H E
+B 2 155 GLY 150 150 H .
+B 2 156 GLN 151 151 H .
+B 2 157 PRO 152 152 H .
+#
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.pdbx_PDB_ins_code
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM 1384 C CA . LEU B 2 144 ? 26.280 -12.635 18.791 144 H 1
+ATOM 1392 C CA . LYS B 2 145 ? 25.367 -15.911 16.873 145 H 1
+ATOM 1401 C CA . GLU B 2 146 ? 22.720 -18.700 16.210 146 H 1
+ATOM 1410 C CA . THR B 2 147 ? 23.603 -21.525 18.864 147 H 1
+ATOM 1414 C CA . LYS B 2 154 E 29.900 -16.021 22.367 149 H 1
+ATOM 1419 C CA . GLY B 2 155 ? 26.305 -15.777 23.478 150 H 1
+ATOM 1423 C CA . GLN B 2 156 ? 25.498 -12.230 24.364 151 H 1
+ATOM 1428 C CA . PRO B 2 157 ? 27.674 -9.109  24.256 152 H 1
+#

@@ -913,7 +913,7 @@ interface Entity {
   authSeqIds?: number[]
   /** `pdbx_PDB_ins_code` per position, '' for none: an antibody's Kabat
    * numbering calls three residues 100, 100A and 100B, all with auth_seq_id
-   * 100. Present only when some observed residue has one. See `residueLabel`. */
+   * 100. Present only when some residue has one. See `residueLabel`. */
   authInsCodes?: string[]
   /** the UniProt entry the file says this entity was predicted from; see
    * `EntityUniProtReference` */
@@ -1014,13 +1014,18 @@ function fillInsCodes(
 - `oneLetterSequence` replaces each `X` in `sequence.code` with the residue from
   the mmCIF canonical sequence: `oneLetterSequence(['M', 'X', 'K'], 'MMK')` is
   `'MMK'`.
+- `extractEntities` takes an unobserved residue's author number and insertion
+  code from `pdbx_poly_seq_scheme`, which RCSB writes into its mmCIF files. When
+  the chains of an entity are numbered differently, it uses a chain that agrees
+  with the observed residues beside the gap. `fillAuthSeqIds` and `fillInsCodes`
+  infer the numbers where the file does not state them, as in PDB format.
 - `fillAuthSeqIds` numbers unobserved residues by the offset of the nearest
-  observed one, so the numbering continues through a disordered loop as the
-  paper's does.
+  observed one, so the numbering continues through a disordered loop.
 - `fillInsCodes` gives every position its insertion code (`Entity.authInsCodes`)
-  for an entity whose file has any, such as an antibody in Kabat numbering. An
+  for an entity with an observed one, such as an antibody in Kabat numbering. An
   unobserved run beside an inserted residue, with no room in the numbers around
-  it, goes on lettering (100B, then 100C) rather than repeating 101.
+  it, goes on lettering (100B, then 100C) rather than repeating 101. The
+  depositor may have numbered it otherwise.
 - `Entity.uniProt` is the UniProt entry the file names for the entity in
   ModelCIF's `ma_target_ref_db_details`, which AlphaFold DB writes into every
   model, a complex's included. It is left out when the stated span is not the
