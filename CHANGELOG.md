@@ -1,3 +1,10 @@
+## [3.8.0](https://github.com/GMOD/p2s_mapper/compare/v3.7.0...v3.8.0) (2026-12-26)
+
+### Bug Fixes
+
+- A UniProt position past a deleted loop or a chromophore lands on its own residue ([20506c0](https://github.com/GMOD/p2s_mapper/commit/20506c085bc89684e1e1b4e977f00577a033f29b))
+- A region moves off RCSB's placement only for five more identical residues, where two or three by chance put a collagen peptide on another repeat ([da993a0](https://github.com/GMOD/p2s_mapper/commit/da993a00ffdb463c302b7617bbf435dd4fab9a62))
+
 ## [3.7.0](https://github.com/GMOD/p2s_mapper/compare/v3.6.1...v3.7.0) (2026-12-26)
 
 ### Features
