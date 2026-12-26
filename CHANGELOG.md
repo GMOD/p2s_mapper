@@ -1,3 +1,9 @@
+## [3.7.0](https://github.com/GMOD/p2s_mapper/compare/v3.6.1...v3.7.0) (2026-12-26)
+
+### Features
+
+- An AlphaFold model says which residues of its entry it covers, and of a polyprotein's models, one per cleavage product, the longest is picked, where P0DTD1 took whichever the listing put first ([f5764b7](https://github.com/GMOD/p2s_mapper/commit/f5764b777630387e44578029af574b038156f3b0))
+
 ## [3.6.1](https://github.com/GMOD/p2s_mapper/compare/v3.6.0...v3.6.1) (2026-12-26)
 
 ### Bug Fixes
