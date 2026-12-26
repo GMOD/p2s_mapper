@@ -306,6 +306,11 @@ function entityLetters(entity: Record<string, unknown>): EntityLetters {
   return { letters, positions }
 }
 
+// Below this a chance match moves a region that was right: a gain of 2 or 3
+// put the collagen peptides of 6HG7 and 7XAN on another repeat. Against SIFTS,
+// 5 left the fewest residues wrong of the 2 to 10 tried.
+const MIN_GAIN = 5
+
 /** A 0-based structure position and the 1-based UniProt residue it holds */
 interface ResiduePair {
   pos: number
@@ -319,7 +324,8 @@ interface ResiduePair {
  * the wrong residue past that point in 44 of 1,500 entities sampled
  * (2026-12-26): 615 of 671 residues in 3V99. So the region's residues are
  * aligned to the UniProt sequence, and that alignment is taken where it pairs
- * more identical residues than the stretch does.
+ * MIN_GAIN more identical residues than the stretch does. A protein past
+ * `alignmentTooLarge` keeps the stretch.
  */
 function regionPairs(
   { letters, positions }: EntityLetters,
@@ -332,14 +338,14 @@ function regionPairs(
   ).length
   if (
     uniProtSequence === '' ||
-    identical === letters.length ||
+    letters.length - identical < MIN_GAIN ||
     alignmentTooLarge(letters.length, uniProtSequence.length)
   ) {
     return stretch
   }
   const alignment = alignSequences(uniProtSequence, letters, 'smith_waterman')
   const quality = alignmentQuality(alignment)
-  return quality.identical > identical && !isLowSimilarity(quality)
+  return quality.identical >= identical + MIN_GAIN && !isLowSimilarity(quality)
     ? Object.entries(
         structureSeqVsTranscriptSeqMap(alignment)
           .structureSeqToTranscriptSeqPosition,

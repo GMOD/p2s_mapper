@@ -275,7 +275,11 @@ const U2AF2_3VAM =
 const U2AF2_P26368 =
   'MSDFDEFERQLNENKQERDKENRHRKRSHSRSRSRDRKRRSRSRDRRNRDQRSASRDRRRRSKPLTRGAKEEHGGLIRSPRHEKKKKVRKYWDVPPPGFEHITPMQYKAMQAAGQIPATALLPTMTPDGLAVTPTPVPVVGSQMTRQARRLYVGNIPFGITEEAMMDFFNAQMRLGGLTQAPGNPVLAVQINQDKNFAFLEFRSVDETTQAMAFDGIIFQGQSLKIRRPHDYQPLPGMSENPSVYVPGVVSTVVPDSAHKLFIGGLPNYLNDDQVKELLTSFGPLKAFNLVKDSATGLSKGYAFCEYVDINVTDQAIAGLNGMQLGDKKLLVQRASVGAKNATLVSPPSTINQTPVTLQVPGLMSSQVQMGGHPTEVLCLMNMVLPEELLDDEEYEEIVEDVRDECSKYGLVKSIEIPRPVDGVEVPGCGKIFVEFTSVFDCQKAMQGLTGRKFANRVVVTKYCDPDSYHRRDFW'
 
-const entryOn = (sequence: string) => ({
+const entryOn = (
+  sequence: string,
+  uniProt = U2AF2_P26368,
+  region = { entity_beg_seq_id: 6, ref_beg_seq_id: 148, length: 169 },
+) => ({
   entry: {
     polymer_entities: [
       {
@@ -288,15 +292,13 @@ const entryOn = (sequence: string) => ({
           {
             reference_database_name: 'UniProt',
             reference_database_accession: 'P26368',
-            aligned_regions: [
-              { entity_beg_seq_id: 6, ref_beg_seq_id: 148, length: 169 },
-            ],
+            aligned_regions: [region],
           },
         ],
         uniprots: [
           {
             rcsb_id: 'P26368',
-            rcsb_uniprot_protein: { sequence: U2AF2_P26368 },
+            rcsb_uniprot_protein: { sequence: uniProt },
           },
         ],
       },
@@ -321,6 +323,26 @@ test('a region over a deleted loop is split at the deletion', () => {
       structStart: 95,
       structEnd: 173,
     },
+  ])
+})
+
+// 6HG7's collagen peptide moved to another repeat of its protein for two more
+// identical residues
+test('a region stays put where another repeat matches it a little better', () => {
+  const peptide = 'GPPGPAGFAGPPGADGQPGAKGEQGEAGQK'
+  const mutate = (count: number) =>
+    peptide.replaceAll(/./g, (aa, i: number) =>
+      i % 4 === 1 && i < 4 * count ? 'W' : aa,
+    )
+  const { mappings } = parsePdbEntry(
+    entryOn(peptide, `${mutate(7)}MSTNEYLRHI${mutate(3)}`, {
+      entity_beg_seq_id: 1,
+      ref_beg_seq_id: 1,
+      length: peptide.length,
+    }),
+  )!
+  expect(mappings[0]?.segments).toEqual([
+    { entityId: '1', unpStart: 1, unpEnd: 30, structStart: 0, structEnd: 29 },
   ])
 })
 

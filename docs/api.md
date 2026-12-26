@@ -1427,8 +1427,9 @@ three residues, that is the wrong residue: 44 of 1,500 entities sampled on
 2026-12-26 had such a region, and in 3V99 it misplaced 615 of 671 residues.
 `parsePdbEntry` therefore aligns a region that differs from UniProt to the
 UniProt sequence, and splits it into the segments that alignment gives where
-they pair more identical residues. Each of the residues a chromophore was made
-of maps to the chromophore.
+they pair at least five more identical residues. A protein too large to align,
+past about 6,300 residues against its like, keeps RCSB's stretch. Each of the
+residues a chromophore was made of maps to the chromophore.
 
 RCSB answers in 3 s where PDBe's SIFTS API takes 24 s (23 entries, 2026-10-11).
 
