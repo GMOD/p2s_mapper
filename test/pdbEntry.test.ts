@@ -7,6 +7,7 @@ import {
   fetchPdbEntry,
   fetchUniProtStructureMappings,
   labelChainsQuery,
+  makeUniProtPositionMap,
   parseLabelChains,
   parsePdbEntry,
   pdbEntryQuery,
@@ -205,6 +206,133 @@ test('a fusion lists both accessions, the receptor in two regions', () => {
       unpEnd: 162,
       structStart: 237,
       structEnd: 397,
+    },
+  ])
+})
+
+// GFP: CRO is one residue where UniProt has S65, Y66 and G67, and RCSB aligns
+// the entity in one region regardless
+const GFP_SEQUENCE =
+  '(MSE)SKGEELFTGVVPILVELDGDVNGHKFSVSGEGEGDATYGKLTLKFICTTGKLPVPWPTLVTTF(CRO)VQCFSRYPDH(MSE)KRHDFFKSA(MSE)PEGYVQERTIFFKDDGNYKTRAEVKFEGDTLVNRIELKGIDFKEDGNILGHKLEYNYNSHNVYI(MSE)ADKQKNGIKVNFKIRHNIEDGSVQLADHYQQNTPIGDGPVLLPDNHYLSTQSALSKDPNEKRDH(MSE)VLLEFVTAAGITHG(MSE)DELYK'
+
+test.each([
+  ['its parents', { mon_nstd_parent_comp_id: ['THR', 'TYR', 'GLY'] }],
+  // the azido chromophore LKE of 6SM0 names no parent
+  ['its letters', { mon_nstd_parent_comp_id: null, one_letter_code: 'TYG' }],
+])(
+  'a chromophore counts as the residues it was made of, by %s',
+  (_, chromophore) => {
+    const { mappings } = parsePdbEntry({
+      entry: {
+        polymer_entities: [
+          {
+            rcsb_id: '1EMA_1',
+            entity_poly: {
+              type: 'polypeptide(L)',
+              pdbx_seq_one_letter_code: GFP_SEQUENCE,
+            },
+            chem_comp_nstd_monomers: [
+              { chem_comp: { id: 'CRO', ...chromophore } },
+              {
+                chem_comp: {
+                  id: 'MSE',
+                  mon_nstd_parent_comp_id: ['MET'],
+                  one_letter_code: 'M',
+                },
+              },
+            ],
+            rcsb_polymer_entity_container_identifiers: { auth_asym_ids: ['A'] },
+            rcsb_polymer_entity_align: [
+              {
+                reference_database_name: 'UniProt',
+                reference_database_accession: 'P42212',
+                aligned_regions: [
+                  { entity_beg_seq_id: 1, ref_beg_seq_id: 1, length: 236 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    })!
+    const toStructure = makeUniProtPositionMap(
+      chooseUniProtMappingForEntity(mappings, { entityId: '1', chains: ['A'] })!
+        .segments,
+    )
+    expect([64, 65, 66, 67, 68].map(toStructure)).toEqual([63, 64, 64, 64, 65])
+    // the proton relay's E222 and the last residue, K238
+    expect(toStructure(222)).toBe(219)
+    expect(toStructure(238)).toBe(235)
+    expect(toStructure(239)).toBeUndefined()
+  },
+)
+
+// U2AF65 with the linker between its RNA-binding domains cut out, residues
+// 238-257: SIFTS says UniProt 148-336 is SEQRES 6-174, and RCSB one stretch of
+// 169 residues from 148
+const U2AF2_3VAM =
+  'GPLGSARRLYVGNIPFGITEEAMMDFFNAQMRLGGLTQAPGNPVLAVQINQDKNFAFLEFRSVDETTQAMAFDGIIFQGQSLKIRRPHDYQPLPGAHKLFIGGLPNYLNDDQVKELLTSFGPLKAFNLVKDSATGLSKGYAFCEYVDINVTDQAIAGLNGMQLGDKKLLVQRAS'
+const U2AF2_P26368 =
+  'MSDFDEFERQLNENKQERDKENRHRKRSHSRSRSRDRKRRSRSRDRRNRDQRSASRDRRRRSKPLTRGAKEEHGGLIRSPRHEKKKKVRKYWDVPPPGFEHITPMQYKAMQAAGQIPATALLPTMTPDGLAVTPTPVPVVGSQMTRQARRLYVGNIPFGITEEAMMDFFNAQMRLGGLTQAPGNPVLAVQINQDKNFAFLEFRSVDETTQAMAFDGIIFQGQSLKIRRPHDYQPLPGMSENPSVYVPGVVSTVVPDSAHKLFIGGLPNYLNDDQVKELLTSFGPLKAFNLVKDSATGLSKGYAFCEYVDINVTDQAIAGLNGMQLGDKKLLVQRASVGAKNATLVSPPSTINQTPVTLQVPGLMSSQVQMGGHPTEVLCLMNMVLPEELLDDEEYEEIVEDVRDECSKYGLVKSIEIPRPVDGVEVPGCGKIFVEFTSVFDCQKAMQGLTGRKFANRVVVTKYCDPDSYHRRDFW'
+
+const entryOn = (sequence: string) => ({
+  entry: {
+    polymer_entities: [
+      {
+        rcsb_id: '3VAM_1',
+        entity_poly: {
+          type: 'polypeptide(L)',
+          pdbx_seq_one_letter_code: sequence,
+        },
+        rcsb_polymer_entity_align: [
+          {
+            reference_database_name: 'UniProt',
+            reference_database_accession: 'P26368',
+            aligned_regions: [
+              { entity_beg_seq_id: 6, ref_beg_seq_id: 148, length: 169 },
+            ],
+          },
+        ],
+        uniprots: [
+          {
+            rcsb_id: 'P26368',
+            rcsb_uniprot_protein: { sequence: U2AF2_P26368 },
+          },
+        ],
+      },
+    ],
+  },
+})
+
+test('a region over a deleted loop is split at the deletion', () => {
+  const { mappings } = parsePdbEntry(entryOn(U2AF2_3VAM))!
+  expect(mappings[0]?.segments).toEqual([
+    {
+      entityId: '1',
+      unpStart: 148,
+      unpEnd: 237,
+      structStart: 5,
+      structEnd: 94,
+    },
+    {
+      entityId: '1',
+      unpStart: 258,
+      unpEnd: 336,
+      structStart: 95,
+      structEnd: 173,
+    },
+  ])
+})
+
+test('a region unlike its UniProt sequence stays where RCSB puts it', () => {
+  const { mappings } = parsePdbEntry(entryOn('A'.repeat(174)))!
+  expect(mappings[0]?.segments).toEqual([
+    {
+      entityId: '1',
+      unpStart: 148,
+      unpEnd: 316,
+      structStart: 5,
+      structEnd: 173,
     },
   ])
 })

@@ -1421,9 +1421,16 @@ gets the same answer. For an entry with no UniProt alignment, such as DNA alone,
 it returns empty `mappings`. `structStart` and `structEnd` are 0-based inclusive
 structure positions; `unpStart` and `unpEnd` are 1-based UniProt positions.
 
-We compared RCSB with PDBe's SIFTS API on 23 entries on 2026-10-11, including
-1TUP, 2RH1, 4HHB and the 7K00 ribosome, and every mapped residue agreed. RCSB
-answered in 3 s and PDBe in 24 s, and PDBe failed on one entry.
+SIFTS states where an aligned region starts and ends, and RCSB reads it as one
+ungapped stretch. Past a loop the construct deletes, or a chromophore made of
+three residues, that is the wrong residue: 44 of 1,500 entities sampled on
+2026-12-26 had such a region, and in 3V99 it misplaced 615 of 671 residues.
+`parsePdbEntry` therefore aligns a region that differs from UniProt to the
+UniProt sequence, and splits it into the segments that alignment gives where
+they pair more identical residues. Each of the residues a chromophore was made
+of maps to the chromophore.
+
+RCSB answers in 3 s where PDBe's SIFTS API takes 24 s (23 entries, 2026-10-11).
 
 ### Placing UniProt features
 
