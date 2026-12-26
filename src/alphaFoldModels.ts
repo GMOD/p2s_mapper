@@ -16,6 +16,10 @@ export interface AlphaFoldModel {
    * the file name moves with the model, so take it from here. */
   alphaMissenseUrl?: string
   sequence: string
+  /** the accession's residues the model covers, 1-based inclusive: a
+   * polyprotein has a model per cleavage product and none of the whole */
+  start?: number
+  end?: number
 }
 
 interface PredictionEntry {
@@ -26,6 +30,8 @@ interface PredictionEntry {
   globalMetricValue?: unknown
   amAnnotationsUrl?: unknown
   sequence?: unknown
+  uniprotStart?: unknown
+  uniprotEnd?: unknown
 }
 
 function isPredictionEntry(value: unknown): value is PredictionEntry {
@@ -55,6 +61,9 @@ export function parseAlphaFoldModels(json: unknown): AlphaFoldModel[] {
                 ? e.amAnnotationsUrl
                 : undefined,
             sequence: e.sequence,
+            start:
+              typeof e.uniprotStart === 'number' ? e.uniprotStart : undefined,
+            end: typeof e.uniprotEnd === 'number' ? e.uniprotEnd : undefined,
           },
         ]
       : [],
@@ -87,7 +96,8 @@ export async function fetchAlphaFoldModels(
 /**
  * The model to open for a gene's transcripts: one folded from exactly a
  * transcript's translation, canonical first, so every residue maps to itself;
- * else the canonical model; else the longest isoform model.
+ * else the canonical model, the longest where each covers a part; else the
+ * longest isoform model.
  *
  * Takes any record of sequences, since a caller may know one translation rather
  * than a gene's isoforms.
@@ -101,11 +111,10 @@ export function pickAlphaFoldModel(
   )
   const canonicalFirst = [...models].sort(
     (a, b) =>
-      Number(a.accession.includes('-')) - Number(b.accession.includes('-')),
+      Number(a.accession.includes('-')) - Number(b.accession.includes('-')) ||
+      b.sequence.length - a.sequence.length,
   )
   return (
-    canonicalFirst.find(m => translations.has(m.sequence)) ??
-    canonicalFirst.find(m => !m.accession.includes('-')) ??
-    [...models].sort((a, b) => b.sequence.length - a.sequence.length)[0]
+    canonicalFirst.find(m => translations.has(m.sequence)) ?? canonicalFirst[0]
   )
 }

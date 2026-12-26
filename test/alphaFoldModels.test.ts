@@ -23,6 +23,8 @@ test('reads the prediction API entries it can open, skipping the rest', () => {
         amAnnotationsUrl:
           'https://alphafold.ebi.ac.uk/files/AF-P04637-2-F1-aa-substitutions.csv',
         sequence: 'MEEP',
+        uniprotStart: 1,
+        uniprotEnd: 4,
       },
       { uniprotAccession: 'P1' },
     ]),
@@ -36,6 +38,8 @@ test('reads the prediction API entries it can open, skipping the rest', () => {
       alphaMissenseUrl:
         'https://alphafold.ebi.ac.uk/files/AF-P04637-2-F1-aa-substitutions.csv',
       sequence: 'MEEP',
+      start: 1,
+      end: 4,
     },
   ])
   expect(parseAlphaFoldModels({ error: 'x' })).toEqual([])
@@ -66,4 +70,17 @@ test('without an exact model, the canonical one, else the longest isoform model'
     )?.accession,
   ).toBe('P11532-2')
   expect(pickAlphaFoldModel([], undefined)).toBeUndefined()
+})
+
+test('of the models of a polyprotein, one per cleavage product, the longest', () => {
+  expect(
+    pickAlphaFoldModel(
+      [
+        model('P0DTD1', 'MKL'),
+        model('P0DTD1', 'MKLAAGG'),
+        model('P0DTD1', 'M'),
+      ],
+      isoforms('QQQ'),
+    )?.sequence,
+  ).toBe('MKLAAGG')
 })

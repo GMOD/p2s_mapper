@@ -1689,6 +1689,10 @@ interface AlphaFoldModel {
    * the file name moves with the model, so take it from here. */
   alphaMissenseUrl?: string
   sequence: string
+  /** the accession's residues the model covers, 1-based inclusive: a
+   * polyprotein has a model per cleavage product and none of the whole */
+  start?: number
+  end?: number
 }
 ```
 
