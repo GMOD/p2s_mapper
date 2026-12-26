@@ -1,3 +1,9 @@
+## [3.6.1](https://github.com/GMOD/p2s_mapper/compare/v3.6.0...v3.6.1) (2026-12-26)
+
+### Bug Fixes
+
+- Number an unobserved residue as the file does, not by inference ([3d7e2e2](https://github.com/GMOD/p2s_mapper/commit/3d7e2e27ec016ac17361921551eb5470146f245a))
+
 ## [3.6.0](https://github.com/GMOD/p2s_mapper/compare/v3.5.0...v3.6.0) (2026-12-21)
 
 ### Features
