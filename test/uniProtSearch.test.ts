@@ -15,6 +15,13 @@ function reviewedEntry(accession: string, taxon: string) {
   }
 }
 
+function unreviewedEntry(accession: string, taxon: string) {
+  return {
+    ...reviewedEntry(accession, taxon),
+    entryType: 'UniProtKB unreviewed (TrEMBL)',
+  }
+}
+
 function stubUniProt(
   handler: (url: string) => { ok: boolean; results?: unknown[] },
 ) {
@@ -107,13 +114,70 @@ describe('searchUniProtEntries', () => {
     ])
   })
 
+  // scrub jay PAX6: UniProt names the gene and links no RefSeq transcript
+  it("falls back to the taxon's unreviewed entries when nothing else matches", async () => {
+    const calls = stubUniProt(url => ({
+      ok: true,
+      results: queryOf(url).endsWith('taxonomy_id:39617')
+        ? [unreviewedEntry('A0A7K7C6A2', 'Aphelocoma coerulescens')]
+        : [],
+    }))
+    const { entries } = await searchUniProtEntries({
+      recognizedIds: ['XM_000000001'],
+      geneName: 'PAX6',
+      organismId: 39617,
+    })
+    expect(entries.map(e => [e.accession, e.isReviewed])).toEqual([
+      ['A0A7K7C6A2', false],
+    ])
+    expect(queryOf(calls.at(-1)!)).toBe(
+      'gene_exact:"PAX6" AND taxonomy_id:39617',
+    )
+  })
+
+  // manatee: the transcript names one unreviewed entry, which settles it
+  it('leaves the entry a cross-reference names as the only one', async () => {
+    const calls = stubUniProt(url => ({
+      ok: true,
+      results: queryOf(url).startsWith('xref:')
+        ? [unreviewedEntry('A0A2Y9E5Y5', 'Trichechus manatus latirostris')]
+        : [],
+    }))
+    const { entries } = await searchUniProtEntries({
+      recognizedIds: ['XM_000000001'],
+      geneName: 'SOD1',
+      organismId: 127582,
+    })
+    expect(entries.map(e => e.accession)).toEqual(['A0A2Y9E5Y5'])
+    expect(
+      calls.map(queryOf).filter(q => !/reviewed:true|^xref:/.test(q)),
+    ).toEqual([])
+  })
+
+  it('counts a failed unreviewed search rather than reporting no entry', async () => {
+    stubUniProt(url => ({ ok: queryOf(url).includes('reviewed:true') }))
+    const result = await searchUniProtEntries({
+      geneName: 'PAX6',
+      organismId: 39617,
+    })
+    expect(result).toEqual({ entries: [], attemptedCount: 2, failedCount: 1 })
+  })
+
+  it('never asks for unreviewed entries across every species', async () => {
+    const calls = stubUniProt(() => ({ ok: true }))
+    await searchUniProtEntries({ geneName: 'PAX6' })
+    expect(calls.map(queryOf)).toEqual(['gene_exact:"PAX6" AND reviewed:true'])
+  })
+
   it('keeps the empty answer when the descendant search fails', async () => {
-    stubUniProt(url => ({ ok: !queryOf(url).includes('taxonomy_id') }))
+    stubUniProt(url => ({
+      ok: !queryOf(url).endsWith('taxonomy_id:4896 AND reviewed:true'),
+    }))
     const result = await searchUniProtEntries({
       geneName: 'cdc2',
       organismId: 4896,
     })
-    expect(result).toEqual({ entries: [], attemptedCount: 1, failedCount: 0 })
+    expect(result).toEqual({ entries: [], attemptedCount: 2, failedCount: 0 })
   })
 
   it('rejects with the abort when the caller aborts the descendant search', async () => {

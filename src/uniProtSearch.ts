@@ -86,17 +86,19 @@ async function searchUniProt(
  * closing quote.
  *
  * `organism_id` matches that taxon alone and `taxonomy_id` its descendants
- * too. See searchByGeneName for when each is asked.
+ * too. See searchByGeneName for when each is asked, and searchUnreviewedByName
+ * for when `reviewedOnly` is false.
  */
 export function buildGeneNameQuery(
   geneName: string,
   organismId?: number,
   scope: 'organism_id' | 'taxonomy_id' = 'organism_id',
+  reviewedOnly = true,
 ) {
   return [
     `gene_exact:"${geneName.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`,
     organismId ? `${scope}:${organismId}` : undefined,
-    'reviewed:true',
+    reviewedOnly ? 'reviewed:true' : undefined,
   ]
     .filter(s => s !== undefined)
     .join(' AND ')
@@ -189,6 +191,27 @@ async function searchByGeneName(
   }
 }
 
+/**
+ * The taxon's unreviewed entries of that name, for a gene nothing else found.
+ * UniProt takes a species' proteins from one annotation of one assembly, and
+ * where that was not RefSeq's the transcript ids match nothing. Few species
+ * have reviewed entries to fall back on; the Florida scrub jay has one of its
+ * 14,576. Never asked without a taxon, where a symbol names thousands of
+ * entries.
+ */
+async function searchUnreviewedByName(
+  geneName: string,
+  organismId: number,
+  opts?: FetchOptions,
+): Promise<SearchAttempt> {
+  const query = buildGeneNameQuery(geneName, organismId, 'taxonomy_id', false)
+  try {
+    return { entries: await searchUniProt(query, 5, opts), error: undefined }
+  } catch (e) {
+    return failedAttempt(e, opts)
+  }
+}
+
 function deduplicateEntries(entries: UniProtEntry[]) {
   const seen = new Set<string>()
   const result: UniProtEntry[] = []
@@ -245,11 +268,28 @@ export async function searchUniProtEntries(
   if (consultedGeneResult) {
     entries = deduplicateEntries([...entries, ...consultedGeneResult.entries])
   }
+  // Only for a gene with no entry at all: beside the one unreviewed entry a
+  // cross-reference names, others sharing the symbol would make it a choice.
+  // Its failure is counted, since a rate limit met here would otherwise read as
+  // a gene UniProt does not have.
+  const unreviewedResult =
+    entries.length === 0 &&
+    geneName &&
+    organismId &&
+    consultedGeneResult?.error === undefined
+      ? await searchUnreviewedByName(geneName, organismId, opts)
+      : undefined
+  if (unreviewedResult) {
+    entries = unreviewedResult.entries
+  }
 
-  const attemptedCount = idsToSearch.size + (consultedGeneResult ? 1 : 0)
-  const failedCount =
-    xrefResults.filter(r => r.error !== undefined).length +
-    (consultedGeneResult?.error === undefined ? 0 : 1)
+  const attempts = [
+    ...xrefResults,
+    ...(consultedGeneResult ? [consultedGeneResult] : []),
+    ...(unreviewedResult ? [unreviewedResult] : []),
+  ]
+  const attemptedCount = attempts.length
+  const failedCount = attempts.filter(r => r.error !== undefined).length
 
   // Every attempt failing is a network problem, not an empty result. Throwing
   // it stops consumers reporting "No UniProt ID found" over a dead connection.

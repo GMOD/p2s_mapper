@@ -1590,6 +1590,7 @@ function buildGeneNameQuery(
   geneName: string,
   organismId?: number,
   scope?: 'organism_id' | 'taxonomy_id',
+  reviewedOnly?: boolean,
 ): string
 
 function parseUniProtEntry(result: unknown): UniProtEntry | undefined
@@ -1607,6 +1608,10 @@ function parseUniProtEntry(result: unknown): UniProtEntry | undefined
 - The gene-name search runs at the same time, but its results count only when no
   cross-reference search found a reviewed entry. It searches `gene_exact`, which
   skips synonyms and paralogs, and only reviewed entries.
+- When no search finds an entry and `organismId` is set, one more asks for that
+  taxon's unreviewed entries by gene name. Most species have few reviewed
+  entries, and an entry UniProt took from another annotation of the genome does
+  not cite the RefSeq transcript.
 - `organismId` is an NCBI taxon id, and without it the search covers every
   species. When the taxon has no match, the search widens to its descendants,
   because Swiss-Prot files fission yeast (4896) under strain 284812.
