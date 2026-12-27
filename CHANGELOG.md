@@ -1,3 +1,9 @@
+## [3.9.0](https://github.com/GMOD/p2s_mapper/compare/v3.8.0...v3.9.0) (2026-12-27)
+
+### Features
+
+- A gene no other search finds is looked up by name among its species' unreviewed UniProt entries, where a scrub jay or alligator gene found nothing ([21c3bad](https://github.com/GMOD/p2s_mapper/commit/21c3bada473eaee9c99f8d643153887e59ab2daa))
+
 ## [3.8.0](https://github.com/GMOD/p2s_mapper/compare/v3.7.0...v3.8.0) (2026-12-26)
 
 ### Bug Fixes
