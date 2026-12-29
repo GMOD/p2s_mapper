@@ -108,7 +108,13 @@ export function resolveStructureUrl({
 // Hosts that serve the PDB archive, so a 4-character filename there really is
 // that PDB entry. Restricted deliberately: a user-uploaded model happening to be
 // named 1abc.cif must not pick up 1ABC's UniProt annotations.
-const PDB_ARCHIVE_HOSTS = ['files.rcsb.org', 'www.ebi.ac.uk', 'ftp.ebi.ac.uk']
+const PDB_ARCHIVE_HOSTS = [
+  'files.rcsb.org',
+  'models.rcsb.org',
+  'files.wwpdb.org',
+  'www.ebi.ac.uk',
+  'ftp.ebi.ac.uk',
+]
 
 /**
  * The PDB id of a structure URL from the PDB archive, lowercased, or undefined

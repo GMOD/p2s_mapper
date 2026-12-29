@@ -106,6 +106,16 @@ test('recognizes pdb archive urls', () => {
   ).toBe('pdb_00001tup')
 })
 
+test('recognizes the binary and wwPDB copies of the archive', () => {
+  for (const url of [
+    'https://models.rcsb.org/1tup.bcif',
+    'https://files.wwpdb.org/pub/pdb/data/structures/divided/mmCIF/tu/1tup.cif.gz',
+    'https://files.wwpdb.org/pub/pdb/data/structures/divided/pdb/tu/pdb1tup.ent.gz',
+  ]) {
+    expect(getPdbIdFromUrl(url)).toBe('1tup')
+  }
+})
+
 test('ignores non-pdb urls', () => {
   // an alphafold model is handled by its own uniprot-id parser
   expect(getPdbIdFromUrl(getAlphaFoldStructureUrl('P04637'))).toBeUndefined()
