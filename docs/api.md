@@ -1013,7 +1013,8 @@ function fillInsCodes(
   would select the wrong residue.
 - `oneLetterSequence` replaces each `X` in `sequence.code` with the residue from
   the mmCIF canonical sequence: `oneLetterSequence(['M', 'X', 'K'], 'MMK')` is
-  `'MMK'`.
+  `'MMK'`. A chromophore the canonical sequence spells with three letters stays
+  `X`.
 - `extractEntities` takes an unobserved residue's author number and insertion
   code from `pdbx_poly_seq_scheme`, which RCSB writes into its mmCIF files. When
   the chains of an entity are numbered differently, it uses a chain that agrees
@@ -1417,9 +1418,10 @@ large.
 `fetchPdbEntrySummaries` give each request 20 seconds and retry it twice, at 1 s
 and 3 s. They do not retry an id RCSB has no entry for, which throws a 404
 `HttpError`, or a GraphQL error, which throws as a 400, because asking again
-gets the same answer. For an entry with no UniProt alignment, such as DNA alone,
-it returns empty `mappings`. `structStart` and `structEnd` are 0-based inclusive
-structure positions; `unpStart` and `unpEnd` are 1-based UniProt positions.
+gets the same answer. A 429 rate limit is retried. For an entry with no UniProt
+alignment, such as DNA alone, it returns empty `mappings`. `structStart` and
+`structEnd` are 0-based inclusive structure positions; `unpStart` and `unpEnd`
+are 1-based UniProt positions.
 
 SIFTS states where an aligned region starts and ends, and RCSB reads it as one
 ungapped stretch. Past a loop the construct deletes, or a chromophore made of
@@ -1603,8 +1605,9 @@ function parseUniProtEntry(result: unknown): UniProtEntry | undefined
   search it. It asks UniProt's `id` field, drops a retired entry that has no
   accession, and lists reviewed entries first.
 - `searchUniProtEntries` searches each recognized id as a UniProt
-  cross-reference. It searches `geneId` too when it is a recognized id, without
-  its version suffix.
+  cross-reference. It searches `geneId` too when it is a recognized id. Version
+  suffixes are dropped, because UniProt matches only its own current version:
+  `NM_000546.5` from an older annotation finds nothing.
 - The gene-name search runs at the same time, but its results count only when no
   cross-reference search found a reviewed entry. It searches `gene_exact`, which
   skips synonyms and paralogs, and only reviewed entries.
@@ -1634,6 +1637,7 @@ isRecognizedDatabaseId('TP53') // false
 getDbIdLabel('ENST00000269305') // 'ENST00000269305 (Ensembl transcript)'
 buildUniProtXrefQuery('HGNC:11998') // 'xref:hgnc-11998'
 buildUniProtXrefQuery('GeneID:7157') // 'xref:geneid-7157'
+buildUniProtXrefQuery('NM_000546.5') // 'xref:refseq-NM_000546'
 stripTrailingVersion('NM_000546.6') // 'NM_000546'
 ```
 
@@ -1973,7 +1977,8 @@ entries SIFTS maps it to, and each bound small molecule once. It asks RCSB's
 data API for the whole list in one request (several sent together past 300
 entries), where `fetchPdbEntry` would take one per entry; all 36 of NRAS's took
 one request of about 0.2 s on 2026-11-05. An id RCSB does not know is left out
-of the map rather than failing the rest.
+of the map rather than failing the rest. An entry asked by its extended id
+(`pdb_00001tup`) is in the map under that id and under the short one.
 
 `pdbEntryPartners` names the polymers that are not the protein: those SIFTS does
 not map to the accession's entry. A partner protein, a synthetic peptide, an
@@ -2053,9 +2058,11 @@ function structureDisplayLabel(options: {
   (`AF-0000000066211449-model_v1.cif`) or takes the id itself. A complex's file
   name carries no accession, so `getUniprotIdFromAlphaFoldTarget` gives
   undefined for it; read the accessions off the loaded file's entities instead
-  (`Entity.uniProt`). `structureDisplayLabel` names such a url
-  `AlphaFold complex AF-0000000066211449`, and `resolveStructureUrl` treats
-  `alphaFoldComplexId` as it treats `uniprotId`.
+  (`Entity.uniProt`). The models of a polyprotein's cleavage products (P0DTD1's)
+  have ids of the same form, so `structureDisplayLabel` names such a url
+  `AlphaFold AF-0000000066211449`, and says `AlphaFold complex` only for an
+  `alphaFoldComplexId`. `resolveStructureUrl` treats `alphaFoldComplexId` as it
+  treats `uniprotId`.
 
 ### Searching Foldseek
 
@@ -2238,8 +2245,8 @@ const DEFAULT_FOLDSEEK_DATABASES: FoldseekDatabaseId[]
 - `waitForFoldseekResults` throws on a failed search, on a ticket whose status
   is not pending, running or complete, and when the time budget runs out. The
   budget bounds each request too, so a hung one cannot outlast it. A poll that
-  fails with a 5xx or a network error is asked again, up to three in a row; a
-  4xx is final. `signal` cancels it.
+  fails with a 5xx, a 429 or a network error is asked again, up to three in a
+  row; any other 4xx is final. `signal` cancels it.
 - `parseFoldseekResponse` keeps every field the server sent, one list of
   alignments per query and per database. `parseFoldseekResult` and
   `searchFoldseek` list the first query's alignments of all databases as hits
@@ -2413,7 +2420,7 @@ try {
   )
 } catch (e) {
   if (e instanceof HttpError && !isDefinitiveFailure(e)) {
-    // a 5xx: worth asking again
+    // a 5xx or a rate limit: worth asking again
   }
 }
 ```
@@ -2461,7 +2468,7 @@ function timeout(time: number, signal?: AbortSignal): Promise<void>
   passes.
 - An `HttpError` has the `status`, and its message names the host and quotes the
   first line of the body. `isDefinitiveFailure` is true for a 4xx, where asking
-  again gets the same answer.
+  again gets the same answer, other than 408, 425 and 429.
 - `networkError` replaces the browser's bare `TypeError: Failed to fetch` with a
   message naming the host. `abortError` turns an `AbortSignal`'s reason into a
   real `Error`, and `timeout` is an abortable delay.
