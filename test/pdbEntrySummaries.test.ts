@@ -234,3 +234,16 @@ test('a batch that fails with a 5xx is asked again; a GraphQL error is not', asy
   ).rejects.toThrow('too many')
   expect(refused).toHaveBeenCalledTimes(1)
 })
+
+test('an entry asked by its extended id is found by it', async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(Response.json({ data: ENTRIES }))
+  const summaries = await fetchPdbEntrySummaries(
+    ['pdb_00001tup', 'PDB_00009ZZZ'],
+    { fetch },
+  )
+  expect(summaries.get('pdb_00001tup')?.pdbId).toBe('1tup')
+  expect(summaries.has('1tup')).toBe(true)
+  expect(summaries.has('pdb_00009zzz')).toBe(false)
+})

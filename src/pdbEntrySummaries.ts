@@ -116,10 +116,14 @@ export function parsePdbEntrySummaries(
   return summaries
 }
 
+// pdb_00001tup is 1TUP, and RCSB answers either by the short form
+const EXTENDED_SHORT_ID = /^pdb_0000([1-9][a-z0-9]{3})$/
+
 /**
  * Title, polymers and ligands of each entry, asked in batches sent together,
  * each retried as `withRetries` does. Ids in either case; the map is keyed in
- * lower case.
+ * lower case, and an entry asked by its extended id is under that id as well
+ * as RCSB's short one.
  */
 export async function fetchPdbEntrySummaries(
   pdbIds: readonly string[],
@@ -141,7 +145,16 @@ export async function fetchPdbEntrySummaries(
       ),
     ),
   )
-  return new Map(batches.flatMap(batch => [...parsePdbEntrySummaries(batch)]))
+  const summaries = new Map(
+    batches.flatMap(batch => [...parsePdbEntrySummaries(batch)]),
+  )
+  for (const id of ids.map(asked => asked.toLowerCase())) {
+    const summary = summaries.get(EXTENDED_SHORT_ID.exec(id)?.[1] ?? id)
+    if (summary) {
+      summaries.set(id, summary)
+    }
+  }
+  return summaries
 }
 
 /**
