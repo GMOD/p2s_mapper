@@ -28,11 +28,20 @@ export class HttpError extends Error {
   }
 }
 
+// the 4xx that ask for the same request later: a request timeout, too early,
+// and a rate limit
+const PASSING_4XX = new Set([408, 425, 429])
+
 /** A 4xx means the server understood and declined, so asking again gets the
- * same answer. Anything else — 5xx, a timeout, a dropped connection — might
- * not. */
+ * same answer, unless it is a rate limit or a timeout. Anything else — 5xx, a
+ * dropped connection — might not. */
 export function isDefinitiveFailure(e: unknown) {
-  return e instanceof HttpError && e.status >= 400 && e.status < 500
+  return (
+    e instanceof HttpError &&
+    e.status >= 400 &&
+    e.status < 500 &&
+    !PASSING_4XX.has(e.status)
+  )
 }
 
 /**

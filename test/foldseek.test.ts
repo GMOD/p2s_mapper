@@ -372,6 +372,11 @@ describe('the steps on their own', () => {
       waitForFoldseekResults('abc', { fetch: failing(502), pollMs: 1 }),
     ).rejects.toThrow(/HTTP 502/)
     expect(polls).toBe(3)
+    polls = 0
+    await expect(
+      waitForFoldseekResults('abc', { fetch: failing(429), pollMs: 1 }),
+    ).rejects.toThrow(/HTTP 429/)
+    expect(polls).toBe(3)
   })
 
   it('bounds a request that never answers by the time budget', async () => {

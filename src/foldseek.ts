@@ -367,9 +367,9 @@ const isTimeout = (e: unknown) =>
  * Polls a ticket until it completes and returns the structured result. Throws
  * on a failed search, on a refusal (a rate limit comes back as the ticket's
  * status), and when the time budget runs out, which bounds each request too,
- * so a hung one cannot outlast it. A poll that fails with a 5xx or a network
- * error is asked again, up to `MAX_POLL_FAILURES` in a row; a 4xx is final.
- * The caller's `signal` cancels it.
+ * so a hung one cannot outlast it. A poll that fails with a 5xx, a 429 or a
+ * network error is asked again, up to `MAX_POLL_FAILURES` in a row; any other
+ * 4xx is final. The caller's `signal` cancels it.
  */
 export async function waitForFoldseekResults(
   ticketId: string,

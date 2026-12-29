@@ -499,6 +499,15 @@ describe('fetchPdbEntry', () => {
     expect(entry.proteinSequences).toEqual(['SSSVPSQKTYQ'])
   })
 
+  it('retries a rate limit', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(graphql(429, {}))
+      .mockResolvedValueOnce(graphql(200, { data: ENTRY_1TUP }))
+    await fetchPdbEntry('1tup', { fetch })
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('gives up after two retries', async () => {
     const fetch = vi.fn().mockResolvedValue(graphql(503, {}))
     await expect(fetchPdbEntry('1tup', { fetch })).rejects.toThrow()
