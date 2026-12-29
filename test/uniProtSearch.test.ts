@@ -256,6 +256,19 @@ describe('searchUniProtEntries', () => {
     await search
   })
 
+  it('asks once for two versions of an id, and nothing for an unknown one', async () => {
+    const calls = stubUniProt(() => ({ ok: true }))
+    const { attemptedCount } = await searchUniProtEntries({
+      recognizedIds: ['NM_000546.5', 'NM_000546', 'not-an-id'],
+      geneId: 'ENSG00000141510.11',
+    })
+    expect(calls.map(queryOf)).toEqual([
+      'xref:refseq-NM_000546',
+      'xref:ensembl-ENSG00000141510',
+    ])
+    expect(attemptedCount).toBe(2)
+  })
+
   it('counts the sources that failed so a partial outage can be reported', async () => {
     const logged = vi.spyOn(console, 'error')
     stubUniProt(url => ({
@@ -355,6 +368,20 @@ describe('parseUniProtEntry', () => {
       proteinName: 'Cellular tumor antigen p53',
       isReviewed: true,
     })
+  })
+
+  it("names an unreviewed entry by its submitters' name", () => {
+    expect(
+      parseUniProtEntry({
+        primaryAccession: 'A0A151MAT6',
+        proteinDescription: {
+          submissionNames: [
+            { fullName: { value: 'Carboxypeptidase PM20D1' } },
+            { fullName: { value: 'Another' } },
+          ],
+        },
+      })?.proteinName,
+    ).toBe('Carboxypeptidase PM20D1')
   })
 
   it('skips an entry with no accession and tolerates malformed fields', () => {

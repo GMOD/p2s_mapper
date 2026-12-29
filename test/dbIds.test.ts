@@ -42,4 +42,14 @@ describe('the whole id', () => {
     expect(isRecognizedDatabaseId('NM_000546.6')).toBe(true)
     expect(isRecognizedDatabaseId('CCDS11118.1')).toBe(true)
   })
+
+  // UniProt answers NM_000546 and NM_000546.6, its current version, but
+  // nothing for NM_000546.5
+  it('searches a versioned id without its version', () => {
+    expect(buildUniProtXrefQuery('NM_000546.5')).toBe('xref:refseq-NM_000546')
+    expect(buildUniProtXrefQuery('ENST00000269305.4')).toBe(
+      'xref:ensembl-ENST00000269305',
+    )
+    expect(buildUniProtXrefQuery('CCDS11118.1')).toBe('xref:ccds-CCDS11118')
+  })
 })

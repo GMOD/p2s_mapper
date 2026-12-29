@@ -1,10 +1,6 @@
 import { jsonfetch } from './fetchUtils.ts'
 import { isRecord, text } from './json.ts'
-import {
-  buildUniProtXrefQuery,
-  isRecognizedDatabaseId,
-  stripTrailingVersion,
-} from './dbIds.ts'
+import { buildUniProtXrefQuery, stripTrailingVersion } from './dbIds.ts'
 
 import type { FetchOptions } from './fetchUtils.ts'
 
@@ -22,6 +18,18 @@ const UNIPROT_FIELDS =
 
 const field = (value: unknown, key: string) =>
   isRecord(value) ? value[key] : undefined
+
+/** UniProt's name for the protein: the recommended one, else the submitters',
+ * the only kind many unreviewed entries have. */
+function proteinNameOf(description: unknown) {
+  const submitted = field(description, 'submissionNames')
+  return [
+    field(description, 'recommendedName'),
+    Array.isArray(submitted) ? submitted[0] : undefined,
+  ]
+    .map(name => text(field(field(name, 'fullName'), 'value')))
+    .find(name => name !== undefined)
+}
 
 /** One entry of UniProt's search answer, or undefined for one without an
  * accession, as a retired entry is listed. */
@@ -42,15 +50,7 @@ export function parseUniProtEntry(result: unknown): UniProtEntry | undefined {
         organismName:
           text(field(organism, 'commonName')) ??
           text(field(organism, 'scientificName')),
-        proteinName: text(
-          field(
-            field(
-              field(field(result, 'proteinDescription'), 'recommendedName'),
-              'fullName',
-            ),
-            'value',
-          ),
-        ),
+        proteinName: proteinNameOf(field(result, 'proteinDescription')),
         isReviewed:
           field(result, 'entryType') === 'UniProtKB reviewed (Swiss-Prot)',
       }
@@ -140,13 +140,9 @@ function failedAttempt(e: unknown, opts?: FetchOptions): SearchAttempt {
 }
 
 async function searchByXref(
-  id: string,
+  query: string,
   opts?: FetchOptions,
 ): Promise<SearchAttempt> {
-  const query = buildUniProtXrefQuery(id)
-  if (!query) {
-    return { entries: [], error: undefined }
-  }
   try {
     return { entries: await searchUniProt(query, 10, opts), error: undefined }
   } catch (e) {
@@ -245,17 +241,18 @@ export async function searchUniProtEntries(
   },
   opts?: FetchOptions,
 ): Promise<UniProtSearchResult> {
-  const idsToSearch = new Set(recognizedIds)
-  const strippedGeneId = geneId ? stripTrailingVersion(geneId) : undefined
-  if (strippedGeneId && isRecognizedDatabaseId(strippedGeneId)) {
-    idsToSearch.add(strippedGeneId)
-  }
+  // by query, since two versions of one id are the same search
+  const xrefQueries = new Set(
+    [...recognizedIds, stripTrailingVersion(geneId) ?? '']
+      .map(buildUniProtXrefQuery)
+      .filter(query => query !== undefined),
+  )
 
   // The gene-name query runs alongside the xrefs rather than after them: it is
   // only consulted when no xref found a reviewed entry, but waiting for that
   // answer before starting it doubled the latency of the commonest case.
   const [xrefResults, geneResult] = await Promise.all([
-    Promise.all([...idsToSearch].map(id => searchByXref(id, opts))),
+    Promise.all([...xrefQueries].map(query => searchByXref(query, opts))),
     geneName ? searchByGeneName(geneName, organismId, opts) : undefined,
   ])
 

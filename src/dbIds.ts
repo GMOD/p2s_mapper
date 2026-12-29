@@ -60,11 +60,13 @@ export function getDbIdLabel(id: string) {
 }
 
 /** The UniProt xref query fragment for a recognized ID, e.g.
- * "xref:ensembl-ENST00000123". HGNC strips its redundant "HGNC:" prefix. */
+ * "xref:ensembl-ENST00000123". HGNC strips its redundant "HGNC:" prefix. A
+ * version is dropped: UniProt matches the bare id or its own current version,
+ * so NM_000546.5 from an older annotation finds nothing. */
 export function buildUniProtXrefQuery(id: string) {
   const match = matchDbIdPattern(id)
   return match
-    ? `xref:${match.db}-${match.db === 'hgnc' || match.db === 'geneid' ? id.replace(/^[^:]+:/, '') : id}`
+    ? `xref:${match.db}-${match.db === 'hgnc' || match.db === 'geneid' ? id.replace(/^[^:]+:/, '') : id.replace(/\.\d+$/, '')}`
     : undefined
 }
 
