@@ -1,3 +1,21 @@
+## [3.10.0](https://github.com/GMOD/p2s_mapper/compare/v3.9.0...v3.10.0) (2026-12-29)
+
+### Bug Fixes
+
+- A versioned id is searched in UniProt without its version, where NM_000546.5 from an older annotation found nothing, and an unreviewed entry is named by its submitters' name ([3cff0e0](https://github.com/GMOD/p2s_mapper/commit/3cff0e07633a6c01a22244f62fa5732837799c74))
+- A rate limit is retried like a 5xx, where one 429 failed an RCSB lookup or ended a running Foldseek search ([7a66f42](https://github.com/GMOD/p2s_mapper/commit/7a66f42859149b673600ea4f405b2cc37f88d4d3))
+- An entry summary asked by its extended PDB id is found by it, where RCSB's answer was keyed by the short id alone ([ac037e7](https://github.com/GMOD/p2s_mapper/commit/ac037e7e5e3ce322493f85bf823c66e05047ee32))
+- A chromophore no longer leaves its chain's other modified residues as X ([592efbf](https://github.com/GMOD/p2s_mapper/commit/592efbf3da8fd44cb49888bedc8a2504c2743390))
+- .pdb4 and later assemblies parse as PDB, a file label ignores the url's query and fragment, and a polyprotein's single-chain model is not labelled a complex ([a9fe147](https://github.com/GMOD/p2s_mapper/commit/a9fe1473326e694cf616741ae45763a1dcdde568))
+
+### Documentation
+
+- Api.md covers the retried rate limit, dropped id versions, extended PDB ids and AlphaFold labels ([99bb03a](https://github.com/GMOD/p2s_mapper/commit/99bb03a913c1b19bbd3c06f78d27f871ffe3a931))
+
+### Features
+
+- A structure from models.rcsb.org or files.wwpdb.org is known by its PDB id, where it loaded with no UniProt mapping ([97659a1](https://github.com/GMOD/p2s_mapper/commit/97659a16077304377de02a2eb246f7eec47fa13f))
+
 ## [3.9.0](https://github.com/GMOD/p2s_mapper/compare/v3.8.0...v3.9.0) (2026-12-27)
 
 ### Features
