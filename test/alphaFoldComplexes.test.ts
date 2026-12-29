@@ -249,5 +249,5 @@ test('a complex id is a shorthand the loader resolves, and labels the structure'
     structureDisplayLabel({
       url: 'https://alphafold.ebi.ac.uk/files/AF-0000000066211449-model_v1.cif',
     }),
-  ).toBe('AlphaFold complex AF-0000000066211449')
+  ).toBe('AlphaFold AF-0000000066211449')
 })

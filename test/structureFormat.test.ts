@@ -34,6 +34,8 @@ test('PDB-archive file forms are detected as pdb', () => {
     'https://files.rcsb.org/download/1TUP.pdb',
     'https://files.rcsb.org/download/pdb1tup.ent.gz',
     'https://www.ebi.ac.uk/pdbe/entry-files/1tup.ent',
+    'https://files.rcsb.org/download/1TUP.pdb1.gz',
+    'https://files.rcsb.org/download/1TUP.pdb12.gz',
   ]) {
     expect(structureFormatFromName(url)).toBe('pdb')
   }

@@ -14,7 +14,8 @@ export type StructureFormat = 'pdb' | 'mmcif'
 
 // Only the PDB set is enumerated: mmCIF is the fallback (see below), so listing
 // its extensions would be a second source of truth that could disagree.
-const PDB_EXTENSIONS = new Set(['pdb', 'ent', 'pdb1', 'pdb2', 'pdb3'])
+// RCSB numbers an entry's biological assemblies 1TUP.pdb1, .pdb2 and up.
+const PDB_EXTENSION = /^(?:pdb\d*|ent)$/
 
 /** Trailing extension of a filename or URL, lowercased, ignoring any query or
  * fragment and any `.gz` wrapper (`…/pdb1tup.ent.gz` -> `ent`). */
@@ -33,7 +34,7 @@ export function structureFileExtension(nameOrUrl: string) {
  * what AlphaFold and RCSB serve (`.cif`).
  */
 export function structureFormatFromName(nameOrUrl: string): StructureFormat {
-  return PDB_EXTENSIONS.has(structureFileExtension(nameOrUrl)) ? 'pdb' : 'mmcif'
+  return PDB_EXTENSION.test(structureFileExtension(nameOrUrl)) ? 'pdb' : 'mmcif'
 }
 
 /** Whether a URL points at a binary-encoded structure, which molstar must be

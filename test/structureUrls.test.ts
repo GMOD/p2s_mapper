@@ -170,6 +170,9 @@ test('structureDisplayLabel names a structure by its id, else its file', () => {
   expect(
     structureDisplayLabel({ url: 'https://e.com/models/ranked_0.pdb?x=1' }),
   ).toBe('ranked_0.pdb')
+  expect(
+    structureDisplayLabel({ url: 'https://e.com/m.cif?sig=a/b#c/d' }),
+  ).toBe('m.cif')
   expect(structureDisplayLabel({ data: 'ATOM...' })).toBe('Uploaded structure')
   // named before its file is known, so the header reads the same either way
   expect(structureDisplayLabel({ uniprotId: 'P04637' })).toBe(

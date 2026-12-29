@@ -179,7 +179,9 @@ export function getConfidenceUrlFromTarget(target: string) {
 }
 
 /** Whether a string is an AlphaFold DB complex's model id, AF- and digits
- * alone. A monomer's id names its accession, AF-P04637-F1. */
+ * alone. A monomer's id names its accession, AF-P04637-F1, except that the
+ * models of a polyprotein's cleavage products (P0DTD1's) have ids like a
+ * complex's. */
 export function isAlphaFoldComplexId(value: string) {
   return /^AF-\d+$/.test(value)
 }
@@ -221,7 +223,8 @@ export function structureDisplayLabel({
   }
   const complexId = getAlphaFoldComplexId(url)
   if (complexId) {
-    return `AlphaFold complex ${complexId}`
+    // a polyprotein's single-chain models have ids of this form too
+    return `AlphaFold ${complexId}`
   }
   const pdbId = getPdbIdFromUrl(url)
   if (pdbId) {
@@ -231,6 +234,6 @@ export function structureDisplayLabel({
   if (urlAccession) {
     return `AlphaFold ${urlAccession}`
   }
-  const name = url.split('/').pop()?.split('?')[0]
+  const name = url.split(/[?#]/, 1)[0]?.split('/').pop()
   return name === undefined || name === '' ? url : name
 }
