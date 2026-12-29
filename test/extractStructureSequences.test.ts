@@ -222,6 +222,18 @@ test('without a usable canonical sequence a modified residue stays X', () => {
   expect(oneLetterSequence(['S', 'X', 'V'], 'STYGV')).toBe('SXV')
 })
 
+test('a chromophore leaves the other modified residues their parent letters', () => {
+  // 1EMA: selenomethionines on both sides of the chromophore
+  expect(oneLetterSequence('XSKXVXG', 'MSKTYGVMG')).toBe('MSKXVMG')
+  // beside it, which X is the chromophore cannot be told
+  expect(oneLetterSequence('XSXXVX', 'MSMTYGVM')).toBe('MSXXVM')
+  // two of them: no single residue explains the length, so none is guessed
+  expect(oneLetterSequence('XSXKXVX', 'MSTYGKTYGVM')).toBe('XSXKXVX')
+  // a canonical sequence that is not this chain's
+  expect(oneLetterSequence('XSKX', 'AAAAAAA')).toBe('XSKX')
+  expect(oneLetterSequence('XSKX', 'MSK')).toBe('XSKX')
+})
+
 test('fillAuthSeqIds: an unobserved N-terminus takes the first observed offset', () => {
   const observed = new Map([
     [3, 103],

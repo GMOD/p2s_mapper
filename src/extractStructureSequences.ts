@@ -510,19 +510,47 @@ function mapValues<T, U>(
  * residue. Molstar's `label` column is not that: it spells a residue with no
  * one-letter code by its component id (MSE, TPO, ACE) and an alternate site as
  * "(S|P)", which shifted every later position. `code` writes X for those; the
- * mmCIF canonical sequence then supplies the parent residue (MSE is M) when it
- * has one letter per position, which a chromophore spelled "TYG" does not.
+ * mmCIF canonical sequence then supplies the parent residue (MSE is M). A
+ * chromophore it spells "TYG" is three letters for one position, so that one
+ * stays X, and the residues on each side of it are read from their own end.
  */
 export function oneLetterSequence(
   codes: ArrayLike<string>,
   canonical: string | undefined,
 ) {
   const letters = Array.from(codes)
+  const extra = (canonical?.length ?? 0) - letters.length
+  const wide = extra > 0 ? wideResidue(letters, canonical!) : undefined
   return letters
     .map((c, i) =>
-      c === 'X' && canonical?.length === letters.length ? canonical[i]! : c,
+      c !== 'X' || !canonical
+        ? c
+        : extra === 0 || (wide && i < wide.first)
+          ? canonical[i]!
+          : wide && i > wide.last
+            ? canonical[i + extra]!
+            : c,
     )
     .join('')
+}
+
+/**
+ * The X that takes up every letter a longer canonical sequence has to spare:
+ * the letters before it match from the start, those after it from the end. A
+ * run of neighbouring X's can each fit, so the first and last that do.
+ * Undefined when no single one explains the difference.
+ */
+function wideResidue(letters: string[], canonical: string) {
+  const extra = canonical.length - letters.length
+  const differs = (offset: number) => (c: string, i: number) =>
+    c !== 'X' && c !== canonical[i + offset]
+  const mismatch = letters.findIndex(differs(0))
+  const from = Math.max(letters.findLastIndex(differs(extra)), 0)
+  const to = mismatch === -1 ? letters.length - 1 : mismatch
+  const first = letters.indexOf('X', from)
+  return first === -1 || first > to
+    ? undefined
+    : { first, last: letters.lastIndexOf('X', to) }
 }
 
 export function extractEntities(model: StructureModel): Entity[] | undefined {
